@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Дым & Булка — доставка бургеров</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f3f4f1;--card:#fff;--text:#1d211c;--hint:#73796f;--btn:#c9361d;--btn-text:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#141713;--card:#20241e;--text:#f1f3ee;--hint:#99a093;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+header{padding:18px 14px 8px}
+h1{font-size:30px;font-weight:900;letter-spacing:-.03em}
+header p{color:var(--hint)}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:8px;overflow-x:auto;padding:10px 14px;background:var(--bg)}
+nav button{padding:8px 16px;border-radius:99px;background:var(--card);white-space:nowrap}
+nav button.on{background:var(--text);color:var(--bg);font-weight:700}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;padding:4px 14px}
+article{display:flex;flex-direction:column;background:var(--card);border-radius:18px;overflow:hidden}
+article svg{width:100%;aspect-ratio:4/3;display:block}
+.info{display:flex;flex-direction:column;flex:1;padding:10px;gap:4px}
+h3{font-size:15px}
+.info p{font-size:12px;color:var(--hint);flex:1}
+.price{font-weight:800}
+.ctl{display:flex;align-items:center;justify-content:space-between;height:38px}
+.pm{width:38px;height:38px;border-radius:12px;background:var(--bg);font-size:21px}
+.add{width:100%;height:38px;border-radius:12px;background:var(--btn);color:var(--btn-text);font-weight:700}
+.main-btn{width:100%;padding:15px;border-radius:14px;background:var(--btn);color:var(--btn-text);font-weight:800}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:3;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+#overlay{position:fixed;inset:0;z-index:4;background:#0008;display:flex;align-items:flex-end}
+#sheet{width:100%;max-height:92%;overflow-y:auto;background:var(--card);border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+.head{display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.total{font-weight:800;font-size:18px;margin-bottom:8px}
+label{display:block;font-size:13px;color:var(--hint);margin-bottom:10px}
+input{display:block;width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1px solid #8885;background:var(--bg);color:var(--text);font-size:16px}
+#msg{margin:0 0 10px;font-size:13px;white-space:pre-wrap;word-break:break-word}
+:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1>Дым & Булка</h1><p>Бургеры с гриля и доставка до двери</p></header>
+<nav id="tabs"></nav>
+<main id="grid"></main>
+<div id="bar" hidden><button class="main-btn" id="open"></button></div>
+<div id="overlay" hidden>
+  <div id="sheet" role="dialog" aria-modal="true" aria-label="Оформление заказа">
+    <div class="head"><h2>Ваш заказ</h2><button class="pm" id="close" aria-label="Закрыть">×</button></div>
+    <div id="lines"></div>
+    <form id="form">
+      <label>Имя<input name="name" required maxlength="60" autocomplete="name"></label>
+      <label>Телефон<input name="phone" type="tel" required maxlength="20" autocomplete="tel" placeholder="+998 90 123 45 67"></label>
+      <label>Адрес доставки<input name="address" required maxlength="200" autocomplete="street-address" placeholder="Улица, дом, квартира"></label>
+      <p id="msg" role="status"></p>
+      <button class="main-btn">Подтвердить заказ</button>
+    </form>
+  </div>
+</div>
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+
+function theme(){
+  const p = tg?.themeParams || {}, s = document.documentElement.style;
+  const map = {'--bg':p.secondary_bg_color,'--card':p.bg_color,'--text':p.text_color,'--hint':p.hint_color,'--btn':p.button_color,'--btn-text':p.button_text_color};
+  for (const k in map) if (map[k]) s.setProperty(k, map[k]);
+  if (p.bg_color) s.colorScheme = tg.colorScheme;
+}
+theme();
+tg?.onEvent('themeChanged', theme);
+
+// Иллюстрации: всё в SVG, внешние картинки не нужны
+const rect = (x,y,w,h,f,r=8) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`;
+const burger = patties => {
+  let y = 92, s = rect(35,y,90,14,'#d98b35');
+  for (let i = 0; i < patties; i++) {
+    y -= 14; s += rect(32,y,96,14,'#5b2c1c');
+    y -= 5; s += rect(36,y,88,7,'#ffc62b',2);
+  }
+  y -= 8; s += rect(30,y,100,9,'#5f9e3a',4);
+  return s + `<path d="M34 ${y}C34 ${y-44} 126 ${y-44} 126 ${y}Z" fill="#e79c3f"/>` +
+    [[62,-22],[80,-28],[97,-20]].map(([x,d]) => `<ellipse cx="${x}" cy="${y+d}" rx="3" ry="1.6" fill="#fff3d6"/>`).join('');
+};
+const cup = color => `<path d="M82 34L96 8h10v6h-6L90 36Z" fill="#c9361d"/><path d="M55 38h50l-8 72H63Z" fill="${color}"/>` + rect(51,30,58,11,'#fff',5) + '<circle cx="80" cy="74" r="13" fill="#fff" opacity=".85"/>';
+const art = (bg, body) => `<svg viewBox="0 0 160 120" aria-hidden="true">${rect(0,0,160,120,bg,0)}${body}</svg>`;
+const fries = [0,1,2,3,4].map(i => rect(108+i*7, 52+(i%2)*9, 5, 36, '#ffc62b',2)).join('') + '<path d="M104 76h44l-7 36h-30Z" fill="#c9361d"/>';
+const combo = n => `<g transform="translate(-10 14) scale(.85)">${burger(n)}</g>` + fries;
+
+const items = [
+  {id:1,cat:'Бургеры',name:'Классик',desc:'Говядина, чеддер, салат, фирменный соус',price:39000,img:art('#f6d9a8',burger(1))},
+  {id:2,cat:'Бургеры',name:'Двойной дым',desc:'Две котлеты, копчёный сыр, соус барбекю',price:55000,img:art('#f0b9a4',burger(2))},
+  {id:3,cat:'Бургеры',name:'Тройной гриль',desc:'Три котлеты, тройной чеддер, халапеньо',price:69000,img:art('#cfdcb4',burger(3))},
+  {id:4,cat:'Напитки',name:'Кола 0,5 л',desc:'Холодная, со льдом',price:12000,img:art('#e9c3bd',cup('#7a2418'))},
+  {id:5,cat:'Напитки',name:'Лимонад 0,4 л',desc:'Лимон и мята, готовим сами',price:18000,img:art('#f7e7a1',cup('#e5b80b'))},
+  {id:6,cat:'Напитки',name:'Ягодный морс 0,4 л',desc:'Клюква и смородина',price:16000,img:art('#e8c8da',cup('#9c2452'))},
+  {id:7,cat:'Комбо',name:'Комбо Классик',desc:'Классик, картофель фри и кола',price:62000,img:art('#bfdad3',combo(1))},
+  {id:8,cat:'Комбо',name:'Комбо Дым',desc:'Двойной дым, фри и лимонад',price:82000,img:art('#cdd0ee',combo(2))}
+];
+
+const $ = id => document.getElementById(id);
+const cart = {};
+let cat = 'Все';
+const money = n => n.toLocaleString('ru-RU') + ' сум';
+const picked = () => items.filter(i => cart[i.id]);
+const total = () => picked().reduce((s,i) => s + i.price * cart[i.id], 0);
+
+function render(){
+  $('tabs').innerHTML = ['Все','Бургеры','Напитки','Комбо'].map(c => `<button data-cat="${c}" class="${c===cat?'on':''}">${c}</button>`).join('');
+  $('grid').innerHTML = items.filter(i => cat==='Все' || i.cat===cat).map(i => `<article>${i.img}<div class="info"><h3>${i.name}</h3><p>${i.desc}</p><span class="price">${money(i.price)}</span><div class="ctl">${cart[i.id]
+    ? `<button class="pm" data-id="${i.id}" data-d="-1" aria-label="Убрать">−</button><b>${cart[i.id]}</b><button class="pm" data-id="${i.id}" data-d="1" aria-label="Добавить">+</button>`
+    : `<button class="add" data-id="${i.id}" data-d="1" aria-label="Добавить ${i.name}">+</button>`}</div></div></article>`).join('');
+  const count = picked().reduce((s,i) => s + cart[i.id], 0);
+  $('bar').hidden = !count;
+  $('open').textContent = `Корзина (${count}) · ${money(total())}`;
+}
+
+function renderLines(){
+  $('lines').innerHTML = picked().map(i => `<div class="row"><span>${i.name} × ${cart[i.id]}</span><span>${money(i.price*cart[i.id])}</span></div>`).join('') + `<div class="row total"><span>Итого</span><span>${money(total())}</span></div>`;
+}
+
+function toggle(open){
+  $('overlay').hidden = !open;
+  document.body.style.overflow = open ? 'hidden' : '';
+  $('msg').textContent = '';
+  if (tg?.isVersionAtLeast('6.1')) tg.BackButton[open ? 'show' : 'hide']();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.cat) { cat = b.dataset.cat; render(); }
+  if (b.dataset.id) {
+    const id = b.dataset.id;
+    cart[id] = Math.min(20, (cart[id] || 0) + Number(b.dataset.d));
+    if (cart[id] <= 0) delete cart[id];
+    tg?.HapticFeedback?.impactOccurred('light');
+    render();
+  }
+});
+$('open').onclick = () => { renderLines(); toggle(true); };
+$('close').onclick = () => toggle(false);
+$('overlay').onclick = e => { if (e.target === $('overlay')) toggle(false); };
+tg?.BackButton?.onClick(() => toggle(false));
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const f = Object.fromEntries([...new FormData(e.target)].map(([k,v]) => [k, v.trim()]));
+  if (!f.name || !f.address || f.phone.replace(/\D/g,'').length < 7) {
+    $('msg').textContent = 'Заполните имя, адрес и телефон (не меньше 7 цифр).';
+    return;
+  }
+  const order = {
+    customer: f,
+    items: picked().map(i => ({id:i.id, name:i.name, qty:cart[i.id], price:i.price})),
+    total: total(),
+    currency: 'UZS'
+  };
+  const json = JSON.stringify(order);
+  // sendData работает только при запуске с кнопки reply-клавиатуры
+  if (!tg || tg.platform === 'unknown' || tg.initDataUnsafe?.query_id) {
+    $('msg').textContent = 'Заказ не отправлен. Откройте приложение кнопкой на клавиатуре бота.\n\n' + json;
+    return;
+  }
+  tg.sendData(json);
+};
+
+render();
+</script>
+</body>
+</html>

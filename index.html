@@ -39,6 +39,12 @@ h3{font-size:15px}
 label{display:block;font-size:13px;color:var(--hint);margin-bottom:10px}
 input{display:block;width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1px solid #8885;background:var(--bg);color:var(--text);font-size:16px}
 #msg{margin:0 0 10px;font-size:13px;white-space:pre-wrap;word-break:break-word}
+.main-btn:disabled{opacity:.6}
+#done{position:fixed;inset:0;z-index:5;background:#0009;display:flex;align-items:center;justify-content:center;padding:24px}
+.ok{width:100%;max-width:340px;background:#1f8f4e;color:#fff;border-radius:24px;padding:28px 22px;text-align:center}
+.ok b{display:block;font-size:56px;line-height:1}
+.ok h2{margin:12px 0 20px}
+.ok button{width:100%;padding:13px;border-radius:14px;background:#fff;color:#176b3a;font-weight:800}
 :focus-visible{outline:2px solid var(--btn);outline-offset:2px}
 </style>
 </head>
@@ -56,8 +62,15 @@ input{display:block;width:100%;margin-top:4px;padding:12px;border-radius:12px;bo
       <label>Телефон<input name="phone" type="tel" required maxlength="20" autocomplete="tel" placeholder="+998 90 123 45 67"></label>
       <label>Адрес доставки<input name="address" required maxlength="200" autocomplete="street-address" placeholder="Улица, дом, квартира"></label>
       <p id="msg" role="status"></p>
-      <button class="main-btn">Подтвердить заказ</button>
+      <button class="main-btn" id="send">Подтвердить заказ</button>
     </form>
+  </div>
+</div>
+<div id="done" hidden>
+  <div class="ok" role="alertdialog" aria-labelledby="done-title">
+    <b aria-hidden="true">✓</b>
+    <h2 id="done-title">Заказ принят! Ожидайте звонка</h2>
+    <button id="ok">Хорошо</button>
   </div>
 </div>
 <script>
@@ -147,27 +160,61 @@ $('close').onclick = () => toggle(false);
 $('overlay').onclick = e => { if (e.target === $('overlay')) toggle(false); };
 tg?.BackButton?.onClick(() => toggle(false));
 
-$('form').onsubmit = e => {
+const BOT_TOKEN = '9080614099:AAG7pIu46ersgfGWFnqMfBiinVFLgf8zXz4';
+const CHAT_ID = '1494090573';
+let sending = false;
+
+$('form').onsubmit = async e => {
   e.preventDefault();
-  const f = Object.fromEntries([...new FormData(e.target)].map(([k,v]) => [k, v.trim()]));
+  if (sending || !picked().length) return;
+  const form = e.target;
+  const f = Object.fromEntries([...new FormData(form)].map(([k,v]) => [k, v.trim()]));
   if (!f.name || !f.address || f.phone.replace(/\D/g,'').length < 7) {
     $('msg').textContent = 'Заполните имя, адрес и телефон (не меньше 7 цифр).';
     return;
   }
-  const order = {
-    customer: f,
-    items: picked().map(i => ({id:i.id, name:i.name, qty:cart[i.id], price:i.price})),
-    total: total(),
-    currency: 'UZS'
-  };
-  const json = JSON.stringify(order);
-  // sendData работает только при запуске с кнопки reply-клавиатуры
-  if (!tg || tg.platform === 'unknown' || tg.initDataUnsafe?.query_id) {
-    $('msg').textContent = 'Заказ не отправлен. Откройте приложение кнопкой на клавиатуре бота.\n\n' + json;
-    return;
+  const orderText = [
+    '🍔 Новый заказ — Дым & Булка',
+    '',
+    `👤 Имя: ${f.name}`,
+    `📞 Телефон: ${f.phone}`,
+    `📍 Адрес: ${f.address}`,
+    '',
+    '🧾 Блюда:',
+    ...picked().map(i => `• ${i.name} × ${cart[i.id]} = ${money(i.price * cart[i.id])}`),
+    '',
+    `💰 Итого: ${money(total())}`
+  ].join('\n');
+
+  sending = true;
+  $('send').disabled = true;
+  $('send').textContent = 'Отправляем…';
+  $('msg').textContent = '';
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({chat_id: CHAT_ID, text: orderText})
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.description);
+    for (const id in cart) delete cart[id];
+    form.reset();
+    render();
+    toggle(false);
+    $('done').hidden = false;
+    tg?.HapticFeedback?.notificationOccurred('success');
+  } catch (err) {
+    $('msg').textContent = err instanceof TypeError
+      ? 'Нет ответа от Telegram. Проверьте интернет и попробуйте ещё раз.'
+      : 'Заказ не отправлен: ' + err.message;
+  } finally {
+    sending = false;
+    $('send').disabled = false;
+    $('send').textContent = 'Подтвердить заказ';
   }
-  tg.sendData(json);
 };
+$('ok').onclick = () => { $('done').hidden = true; };
 
 render();
 </script>

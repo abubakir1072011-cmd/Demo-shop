@@ -156,6 +156,13 @@ input[type=text],input[type=tel],input[type=number]{display:block;width:100%;mar
 .afield{position:relative;margin-bottom:4px}.afield input{display:block;width:100%;padding:13px 46px 13px 16px;border-radius:16px;border:1px solid var(--pill);background:var(--card);color:var(--ink);font-size:16px}
 .afield button,.mp-q button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:var(--pill);color:var(--ink2);font-size:19px;line-height:1}
 .zst{font-size:13px;color:var(--ink2);min-height:20px;margin:2px 0 10px}.zst.in{color:#3f6b3a}.zst.out{color:#a2402a}
+.pkc{background:var(--card);border-radius:18px;padding:14px 14px 8px;margin-bottom:12px;box-shadow:0 6px 16px rgba(45,38,28,.07)}
+.pk-t{font:800 16px Manrope,sans-serif}.pk-a{font-size:13px;color:var(--ink2);margin:2px 0 8px}
+.pk-d{display:block;width:100%;text-align:left;font-size:14px;font-weight:600;line-height:1.35;padding:10px 12px;border-radius:12px;background:var(--pill);margin-bottom:8px}
+.pk-more{display:flex;justify-content:space-between;align-items:center;width:100%;padding:11px 4px 7px;font-size:14px;font-weight:600;color:var(--ink)}
+.pk-more span{font-size:20px;line-height:1;transition:transform .3s var(--ease)}.pk-more[aria-expanded="true"] span{transform:rotate(90deg)}
+.pk-info{padding:2px 4px 8px}.pk-info[hidden]{display:none}
+.pk-row{padding:9px 0;border-top:1px solid var(--pill)}.pk-row small{display:block;font-size:12px;color:var(--ink2)}.pk-row b{font-size:15px}.pk-row a{color:var(--ink);text-decoration:none}.pk-row a b{color:#2f6b3a}
 .arow{display:flex;gap:8px;margin-bottom:6px}.arow .ghost{flex:1;padding:12px 8px;font-size:14px}
 .ghost .spin,.mp-bot .spin{display:inline-block;vertical-align:-3px;margin-right:6px;border-color:#1F1D1933;border-top-color:var(--ink)}
 .mp{position:fixed;inset:0;z-index:74;display:flex;flex-direction:column;background:var(--paper);opacity:0;visibility:hidden;transform:translateY(24px);transition:opacity .3s,transform .4s cubic-bezier(.32,.72,0,1),visibility 0s .4s}
@@ -271,6 +278,20 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
   <form id="f" novalidate>
     <div class="opts" id="modes"><button type="button" data-mode="delivery" class="on">Доставка</button><button type="button" data-mode="pickup">С собой</button></div>
     <div class="note" id="dnote">🚚 Примерное время доставки: 35–45 мин</div>
+    <div id="pbox" hidden>
+      <div class="pkc">
+        <div class="pk-t">📍 DELI CATZ</div>
+        <div class="pk-a">Ц1 (Буюк Ипак Йули, 39)</div>
+        <button type="button" class="pk-d" id="pkDist" aria-live="polite">Определяем, сколько до нас идти…</button>
+        <div class="arow"><button type="button" class="ghost" id="pkGoogle">Маршрут в Google</button><button type="button" class="ghost" id="pkYandex">Маршрут в Яндекс</button></div>
+        <button type="button" class="pk-more" id="pkInfoBtn" aria-expanded="false" aria-controls="pkInfo">ℹ️ Адрес, режим работы и телефон <span aria-hidden="true">›</span></button>
+        <div class="pk-info" id="pkInfo" hidden>
+          <div class="pk-row"><small>Адрес</small><b>Ц1 (Буюк Ипак Йули, 39)</b></div>
+          <div class="pk-row"><small>Режим работы</small><b>Ежедневно 11:00–2:00</b></div>
+          <div class="pk-row"><small>Номер телефона</small><a href="tel:+998771111414"><b>+998 77 111 14 14</b></a></div>
+        </div>
+      </div>
+    </div>
     <div id="dbox">
       <div class="lbl" style="margin-bottom:4px">Адрес доставки</div>
       <div class="afield"><input type="text" id="addrIn" maxlength="200" autocomplete="street-address" placeholder="Улица, дом, квартира" aria-label="Адрес доставки"><button type="button" id="addrX" hidden aria-label="Очистить адрес">×</button></div>
@@ -474,6 +495,8 @@ function setMode(m){
   mode = m;
   document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   $('dbox').hidden = m !== 'delivery';
+  $('pbox').hidden = m !== 'pickup';
+  if (m === 'pickup') pickupDistance();
   $('dnote').textContent = m === 'delivery' ? '🚚 Примерное время доставки: 35–45 мин' : '🛍 Будет готово через 15–20 мин';
 }
 
@@ -490,7 +513,7 @@ document.addEventListener('click', e => {
   if (d.mode) setMode(d.mode);
   if (d.pay) { pay = d.pay; document.querySelectorAll('#pays button').forEach(t => t.classList.toggle('on', t === b)); }
 });
-const openCart = () => { haptic(); $('msg').textContent = ''; addrChips(); renderAddr(); sheet($('ov'), true); };
+const openCart = () => { haptic(); $('msg').textContent = ''; addrChips(); renderAddr(); if (mode === 'pickup') pickupDistance(); sheet($('ov'), true); };
 $('badge').onclick = openCart;
 $('bar').onclick = openCart;
 for (const o of document.querySelectorAll('.ov')) o.onclick = e => { if (e.target === o) sheet(o, false); };
@@ -753,7 +776,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
 
 // ===== Адрес доставки: GPS, карта с пином, поиск адреса =====
 // Тестовые данные только для моков (GEO_MOCK). Реальную зону и адреса отдаёт ваш бэкенд.
-const SHOP = {lat:41.3111, lng:69.2797};   // кухня: центр карты по умолчанию и центр зоны в моках — замените на свои координаты
+const SHOP = {lat:41.311688, lng:69.291062};   // кухня DELI CATZ (Google Maps, plus code 876R+MC): центр карты по умолчанию и точка для расчёта времени доставки
 // Зона доставки — весь Ташкент: границы города (внешние контуры, [lng, lat]).
 // Источник: geoBoundaries, UZB ADM1 «Tashkent» (UZ-TK), CC BY 4.0. Можно заменить актуальным контуром.
 const TASHKENT_POLY = [[[69.1219,41.2655],[69.1231,41.2671],[69.1315,41.269],[69.1399,41.2752],[69.141,41.2779],[69.1475,41.281],[69.1463,41.2758],[69.1479,41.262],[69.164,41.2489],[69.1664,41.2418],[69.1632,41.2352],[69.1755,41.2213],[69.1736,41.2167],[69.1852,41.2108],[69.1866,41.2125],[69.1856,41.216],[69.1884,41.2167],[69.1858,41.2189],[69.186,41.2207],[69.1876,41.2206],[69.1866,41.2226],[69.1891,41.2226],[69.188,41.2239],[69.1917,41.2251],[69.1943,41.2306],[69.2007,41.2351],[69.2013,41.2402],[69.2151,41.248],[69.2157,41.2524],[69.217,41.2524],[69.2177,41.2461],[69.2027,41.2291],[69.2057,41.2246],[69.1901,41.2053],[69.1913,41.2036],[69.2013,41.2034],[69.2033,41.1983],[69.1988,41.1952],[69.1873,41.1917],[69.1798,41.1822],[69.1937,41.1832],[69.1966,41.1868],[69.2019,41.1886],[69.2351,41.1908],[69.2317,41.182],[69.2262,41.1768],[69.231,41.1719],[69.2361,41.1691],[69.239,41.171],[69.2596,41.1706],[69.2618,41.184],[69.2563,41.1917],[69.2638,41.1967],[69.2813,41.2044],[69.2952,41.2081],[69.311,41.2154],[69.3212,41.2245],[69.3228,41.2201],[69.3271,41.2241],[69.3297,41.2235],[69.3308,41.226],[69.3352,41.2257],[69.3342,41.2234],[69.3416,41.2287],[69.3464,41.2246],[69.349,41.2255],[69.3504,41.2317],[69.3579,41.2392],[69.3645,41.2435],[69.3685,41.2435],[69.373,41.247],[69.3756,41.2462],[69.3742,41.2434],[69.3829,41.2429],[69.3874,41.2389],[69.3925,41.2421],[69.3928,41.2476],[69.3841,41.2545],[69.3968,41.2632],[69.3978,41.2655],[69.3901,41.2665],[69.3743,41.2781],[69.3717,41.2848],[69.3773,41.2865],[69.377,41.2896],[69.3731,41.2906],[69.3667,41.2976],[69.3821,41.3048],[69.3806,41.306],[69.3747,41.3048],[69.375,41.3022],[69.3632,41.3001],[69.3601,41.3056],[69.3488,41.3075],[69.3502,41.3126],[69.3764,41.3316],[69.3792,41.3348],[69.3805,41.3416],[69.3871,41.3398],[69.3929,41.3421],[69.395,41.3391],[69.4076,41.344],[69.3988,41.3556],[69.3949,41.3549],[69.3959,41.3607],[69.4008,41.3624],[69.4007,41.366],[69.4045,41.3678],[69.4029,41.3697],[69.3983,41.367],[69.3962,41.3677],[69.3944,41.3654],[69.3922,41.3671],[69.3754,41.3613],[69.3638,41.3625],[69.3566,41.3558],[69.351,41.3547],[69.3435,41.3562],[69.3246,41.3701],[69.317,41.3844],[69.2851,41.3838],[69.2618,41.3971],[69.239,41.3986],[69.2325,41.3977],[69.2157,41.3874],[69.2113,41.3867],[69.2105,41.384],[69.1689,41.3568],[69.1657,41.3511],[69.1623,41.3331],[69.1591,41.3307],[69.1589,41.3285],[69.1549,41.3272],[69.1544,41.3207],[69.1466,41.3137],[69.1491,41.3082],[69.1485,41.3051],[69.1385,41.2949],[69.1383,41.2924],[69.1321,41.288],[69.1349,41.2841],[69.1335,41.2789],[69.1315,41.2789],[69.1288,41.2761],[69.1253,41.2701],[69.1228,41.2698],[69.1219,41.2655]],[[69.4276,41.4004],[69.4283,41.3985],[69.4338,41.3994],[69.4396,41.3975],[69.46,41.4017],[69.4696,41.4057],[69.471,41.4081],[69.4679,41.4072],[69.4644,41.4093],[69.4735,41.4146],[69.4717,41.4157],[69.4647,41.4121],[69.4626,41.4087],[69.4549,41.4044],[69.4436,41.4077],[69.439,41.4056],[69.4408,41.4035],[69.4356,41.401],[69.4333,41.4035],[69.4357,41.4053],[69.4348,41.4065],[69.4298,41.407],[69.4321,41.4029],[69.4276,41.4004]]];
@@ -1295,6 +1318,40 @@ $('popCard').onclick = e => {
   const t = b.dataset.go; popClose();
   if (t === 'cart') openCart(); else if (t !== tab) go(t); else window.scrollTo({top:0, behavior:'smooth'});
 };
+
+// ===== Самовывоз: где DELI CATZ и сколько идти =====
+const fmtDist = m => m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} м` : `${(m / 1000).toFixed(1).replace('.', ',')} км`;
+let pkLast = 0, pkBusy = false;
+function pickupDistance(force){
+  if (pkBusy || (!force && Date.now() - pkLast < 60000)) return;
+  const el = $('pkDist');
+  if (!navigator.geolocation) { el.textContent = 'Не удалось определить ваше местоположение — откройте маршрут в картах'; return; }
+  pkBusy = true; el.textContent = 'Определяем, сколько до нас идти…';
+  let done = false;
+  const fin = t => { if (done) return; done = true; pkBusy = false; el.textContent = t; };
+  const guard = setTimeout(() => fin('Не удалось определить местоположение. Нажмите, чтобы попробовать ещё раз'), 11000);
+  navigator.geolocation.getCurrentPosition(p => {
+    clearTimeout(guard); pkLast = Date.now();
+    const d = kmTo(SHOP, {lat:p.coords.latitude, lng:p.coords.longitude}) * 1000;
+    const walk = d * 1.3, min = Math.max(1, Math.round(walk / 80));   // по улицам ≈ на 30% длиннее прямой, шаг ≈ 80 м/мин
+    fin(d < 60 ? '👋 Вы уже рядом с DELI CATZ'
+      : d > 3000 ? `🚕 До нас ${fmtDist(d)} по прямой — удобнее на машине`
+      : `🚶 Примерно ${fmtDist(walk)} пешком (~${min} мин) · по прямой ${fmtDist(d)}`);
+  }, err => {
+    clearTimeout(guard);
+    fin(err?.code === 1 ? 'Доступ к геолокации не разрешён — расстояние не посчитать, но маршрут откроется в картах'
+                        : 'Не удалось определить местоположение. Нажмите, чтобы попробовать ещё раз');
+  }, {enableHighAccuracy:true, timeout:9000, maximumAge:60000});
+}
+$('pkDist').onclick = () => { haptic(); pickupDistance(true); };
+$('pkInfoBtn').onclick = () => {
+  const open = $('pkInfo').hidden; $('pkInfo').hidden = !open; $('pkInfoBtn').setAttribute('aria-expanded', open); haptic();
+  if (open && 'animate' in Element.prototype && !matchMedia('(prefers-reduced-motion:reduce)').matches)
+    $('pkInfo').animate([{opacity:0, transform:'translateY(-6px)'}, {opacity:1, transform:'none'}], {duration:280, easing:'cubic-bezier(.22,1,.36,1)'});
+};
+const openMap = url => { try { if (tg?.openLink) return tg.openLink(url); } catch {} window.open(url, '_blank', 'noopener'); };
+$('pkGoogle').onclick = () => openMap(`https://www.google.com/maps/dir/?api=1&destination=${SHOP.lat},${SHOP.lng}&travelmode=walking`);
+$('pkYandex').onclick = () => openMap(`https://yandex.uz/maps/?rtext=~${SHOP.lat},${SHOP.lng}&rtt=pd`);
 
 // Снегопад
 const sl = $('snow');

@@ -124,8 +124,20 @@ input[type=text],input[type=tel],input[type=number]{display:block;width:100%;mar
 .tgl{width:52px;height:30px;border-radius:99px;background:var(--pill);position:relative;transition:background .3s;flex:none}
 .tgl::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .3s cubic-bezier(.32,.72,0,1)}
 .tgl.on{background:var(--btn)}.tgl.on::after{transform:translateX(22px)}
-.pd{position:fixed;inset:0;z-index:72;display:flex;flex-direction:column;background:var(--paper);opacity:0;visibility:hidden;transform:scale(.96) translateY(20px);transition:opacity .35s,transform .4s cubic-bezier(.32,.72,0,1),visibility 0s .4s}
-.pd.on{opacity:1;visibility:visible;transform:none;transition:opacity .35s,transform .4s cubic-bezier(.32,.72,0,1)}
+.pd{position:fixed;inset:0;z-index:72;display:flex;flex-direction:column;background:transparent;visibility:hidden;pointer-events:none;isolation:isolate,visibility 0s .4s}
+.pd.on{visibility:visible;pointer-events:auto}.pd.closing{pointer-events:none}
+.pd-shell{position:absolute;inset:0;z-index:-1;background:var(--paper);transform-origin:0 0;backface-visibility:hidden}
+.pd-dim{position:absolute;inset:0;z-index:-2;background:rgba(31,29,25,.38)}
+.pd-in,.pd-bar{position:relative}
+#menuBtn{right:14px;width:40px;height:40px;background:var(--ink);color:var(--card);display:grid;place-items:center}#menuBtn .ic{width:20px;height:20px}
+#badge{right:62px}
+.pop{position:fixed;inset:0;z-index:66}.pop[hidden]{display:none}
+.pop-dim{position:absolute;inset:0;background:rgba(31,29,25,.32)}
+.pop-card{position:absolute;top:calc(var(--top) + 62px);right:14px;width:232px;padding:6px;border-radius:22px;background:var(--card);box-shadow:0 18px 44px rgba(31,29,25,.28),0 2px 6px rgba(31,29,25,.1);backface-visibility:hidden}
+.pop-card button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:16px;font-weight:600;font-size:15px;text-align:left}
+.pop-card button:active,.pop-card button.on{background:var(--pill)}.pop-card .ic{width:20px;height:20px;flex:none}
+.pop-card hr{border:0;height:1px;background:var(--pill);margin:4px 10px}.pop-card b{margin-left:auto;min-width:24px;padding:2px 8px;border-radius:99px;background:var(--ink);color:var(--card);font-size:12px;text-align:center}
+.tmark{position:fixed;z-index:200;left:0;top:0;width:12px;height:12px;border-radius:50%;background:#2E6BFF;box-shadow:0 0 0 1.5px #fff,0 0 0 6px rgba(46,107,255,.25);pointer-events:none}
 .pd-in{flex:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:8px}
 .pd-ph{position:relative}.pd-ph .pic{border-radius:0 0 28px 28px;margin:0}
 .rb{width:40px;height:40px;border-radius:50%;background:rgba(247,244,236,.92);font-size:20px;display:grid;place-items:center;box-shadow:0 4px 12px rgba(31,29,25,.18)}
@@ -190,6 +202,7 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
 </head>
 <body>
 <div id="topfade" aria-hidden="true"></div>
+<button class="round" id="menuBtn" aria-label="Меню" aria-haspopup="menu" aria-expanded="false" aria-controls="pop"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <button class="round" id="badge" aria-label="Открыть корзину">Корзина <b id="count">0</b></button>
 <div class="snow-layer" id="snow" aria-hidden="true"></div>
 <div class="scr on" id="sMenu">
@@ -216,6 +229,7 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
   <h3 class="h3x">Избранное</h3><div id="pfav"></div>
   <h3 class="h3x">Сохранённые адреса</h3><div id="paddr"></div>
   <h3 class="h3x">Настройки</h3>
+  <div class="prow"><span>🔵 Точки переходов</span><button class="tgl" id="markt" role="switch" aria-checked="false" aria-label="Показывать точки переходов"></button></div>
   <div class="prow"><span>❄️ Снегопад</span><button class="tgl on" id="snowt" data-snow role="switch" aria-checked="true" aria-label="Снегопад"></button></div>
 </section></div>
 <button id="bar" aria-label="Открыть корзину"><span>Корзина</span><span id="barsum"></span></button>
@@ -226,6 +240,7 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
   <button data-tab="profile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Профиль</button>
 </nav>
 <div class="pd" id="pd" role="dialog" aria-modal="true" aria-label="Карточка блюда">
+  <div class="pd-dim" id="pdDim"></div><div class="pd-shell" id="pdShell"></div>
   <div class="pd-in" id="pdin"></div>
   <div class="pd-bar"><div class="step"><button data-pq="-1" aria-label="Меньше">−</button><b id="pdq">1</b><button data-pq="1" aria-label="Больше">+</button></div><button class="cta" id="pdadd"></button></div>
 </div>
@@ -248,6 +263,7 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
     <button type="button" class="cta" id="mpOk" disabled>Продолжить</button>
   </div>
 </div>
+<div class="pop" id="pop" hidden><div class="pop-dim" id="popDim"></div><div class="pop-card" id="popCard" role="menu" aria-label="Меню"><button type="button" role="menuitem" data-go="menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>Меню</button><button type="button" role="menuitem" data-go="search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.3-4.3"/></svg>Поиск</button><button type="button" role="menuitem" data-go="orders"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Заказы</button><button type="button" role="menuitem" data-go="profile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Профиль</button><hr><button type="button" role="menuitem" data-go="cart"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.5 12h-11zM9 7a3 3 0 016 0"/></svg>Корзина<b id="popCount">0</b></button></div></div>
 <div id="toast" role="status"></div>
 
 <div class="ov" id="ov"><div class="sh" role="dialog" aria-modal="true" aria-label="Корзина">
@@ -428,9 +444,10 @@ function sheet(el, open){
 }
 function syncBack(){
   document.body.style.overflow = document.querySelector('.ov.on,.pd.on,.mp.on') ? 'hidden' : '';
-  if (v('6.1')) { try { tg.BackButton[document.querySelector('.ov.on,.pd.on,.mp.on') || tab === 'search' ? 'show' : 'hide'](); } catch {} }
+  if (v('6.1')) { try { tg.BackButton[document.querySelector('.ov.on,.pd.on,.mp.on') || !$('pop').hidden || tab === 'search' ? 'show' : 'hide'](); } catch {} }
 }
 function back(){
+  if (!$('pop').hidden) return popClose();
   if ($('mp').classList.contains('on')) { if (!$('mpSug').hidden) return sugHide(); return mpClose(); }
   if ($('pd').classList.contains('on')) return pdClose();
   const o = document.querySelector('.ov.on'); if (o) return sheet(o, false);
@@ -655,7 +672,7 @@ function pdBar(){
   $('pdadd').disabled = !i.stock;
   $('pdadd').textContent = i.stock ? `В корзину · ${money((i.price + sum2([...pd.adds])) * pd.qty)}` : 'Нет в наличии';
 }
-function pdOpen(id){
+function pdOpen(id, srcEl){
   const i = find(id); if (!i || i.cat === 'Соусы') return;
   pd = {id:i.id, qty:1, adds:new Set()};
   $('pdin').innerHTML = `<div class="pd-ph"><div class="pic">${img(i)}</div><button class="rb l" data-pd="x" aria-label="Закрыть">×</button><div class="rbs"><button class="rb" data-pd="share" aria-label="Поделиться">${'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>'}</button><button class="rb" data-pd="fav" id="pdfav" aria-label="В избранное">${favs.includes(i.id) ? '♥' : '♡'}</button></div></div>
@@ -663,9 +680,8 @@ function pdOpen(id){
   $('pdin').scrollTop = 0;
   pdBar();
   $('pd').classList.toggle('sauce', i.cat === 'Соусы');
-  $('pd').classList.add('on'); syncBack(); haptic();
+  pdShow(srcOf(srcEl)); syncBack(); haptic();
 }
-function pdClose(){ $('pd').classList.remove('on'); pd = null; syncBack(); }
 function pdAdd(){
   const i = pd && find(pd.id);
   if (!i || !i.stock || sending) return;
@@ -688,13 +704,13 @@ function share(){
 
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-pid]');
-  if (t && !e.target.closest('button')) pdOpen(t.dataset.pid);
+  if (t && !e.target.closest('button')) pdOpen(t.dataset.pid, t);
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
   if (d.tab) go(d.tab);
   if (d.xi !== undefined) xadd(+d.xi, +d.xd);
-  if (d.fp) pdOpen(d.fp);
+  if (d.fp) pdOpen(d.fp, b);
   if (d.ot) { otab = d.ot; renderOrders(); }
   if (d.done) { const o = orders.find(x => x.n == d.done); if (o) { o.status = 'done'; put('gb_orders', orders); renderOrders(); } }
   if (d.da) { addrs.splice(+d.da, 1); put('gb_addr', addrs); renderProfile(); }
@@ -1022,6 +1038,181 @@ $('mpSug').onclick = e => {
   mapTo(p.lat, p.lng, 17);
   resolvePoint(p.lat, p.lng, 'search', p.address);
   haptic();
+};
+
+// ===== Пространственные переходы: карточка становится страницей, назад — в ту же карточку, меню растёт из кнопки =====
+// Только transform и opacity (WAAPI + FLIP), без перестроения вёрстки. Временные стили снимаются после анимации.
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const motionOK = () => !matchMedia('(prefers-reduced-motion:reduce)').matches && 'animate' in Element.prototype;
+const rectOf = el => el ? el.getBoundingClientRect() : null;
+const onScreen = r => !!r && r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+const allDone = list => Promise.all(list.map(a => a.finished.catch(() => {})));
+let pdSrc = null, pdAnims = [];
+
+// режим ревью: синий маркер в точке, откуда начинается переход (по умолчанию выключен; также ?marks=1)
+let showMarks = store('gb_tmarks', false) || /[?&]marks=1\b/.test(location.search);
+function mark(r){
+  if (!showMarks || !r || !('animate' in Element.prototype)) return;
+  const m = document.createElement('i'), x = r.left + r.width / 2 - 6, y = r.top + r.height / 2 - 6;
+  m.className = 'tmark'; document.body.append(m);
+  m.animate([{transform:`translate(${x}px,${y}px) scale(.3)`, opacity:0}, {transform:`translate(${x}px,${y}px) scale(1)`, opacity:1, offset:.18},
+             {transform:`translate(${x}px,${y}px) scale(1)`, opacity:1, offset:.75}, {transform:`translate(${x}px,${y}px) scale(1.7)`, opacity:0}],
+            {duration:1500, easing:'ease-out'}).onfinish = () => m.remove();
+}
+function renderMarkToggle(){ $('markt').classList.toggle('on', showMarks); $('markt').setAttribute('aria-checked', showMarks); }
+$('markt').onclick = () => { showMarks = !showMarks; put('gb_tmarks', showMarks); renderMarkToggle(); haptic(); toast(showMarks ? 'Точки переходов включены' : 'Точки переходов выключены'); };
+renderMarkToggle();
+
+// источник перехода: карточка в сетке, круг в «Хитах», строка поиска или избранного
+function srcOf(el){
+  if (!el || !el.isConnected) return null;
+  const card = el.closest('.card, .srow, #popular > div, .prow') || el;
+  return {card, pic: card.querySelector('.pic, .circ, img'), title: card.querySelector('h3, .si > b')};
+}
+function flipFrom(from, to){   // равномерный FLIP: элемент to визуально начинается на месте from
+  const s = from.width / to.width;
+  return `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${s})`;
+}
+function shellAt(r, P){ return `translate(${r.left}px,${r.top}px) scale(${r.width / P.clientWidth},${r.height / P.clientHeight})`; }
+function pdParts(){
+  const P = $('pd');
+  return {P, dim:$('pdDim'), shell:$('pdShell'), bar:P.querySelector('.pd-bar'),
+          pic:$('pdin').querySelector('.pd-ph .pic'), h2:$('pdin').querySelector('.pd-t h2'),
+          rest:[...$('pdin').querySelectorAll('.rb.l, .rbs, .pd-t > :not(h2)')]};
+}
+const CLOSE_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)', CLOSE_MS = 320, XFADE_MS = 70;
+// Летящие слои (фото и заголовок) — клоны поверх всей страницы товара: прокручиваемый контейнер их не обрезает
+function flyClone(el){
+  const r = rectOf(el), cs = getComputedStyle(el), c = el.cloneNode(true);
+  c.removeAttribute('id'); c.classList.add('flyc');
+  Object.assign(c.style, {position:'absolute', left:`${r.left}px`, top:`${r.top}px`, width:`${r.width}px`, height:`${r.height}px`, margin:'0',
+    boxSizing:'border-box', padding:cs.padding, zIndex:'5', pointerEvents:'none', transformOrigin:'0 0', willChange:'transform, opacity',
+    borderRadius:cs.borderRadius, backgroundColor:cs.backgroundColor, overflow:cs.overflow === 'hidden' ? 'hidden' : 'visible',
+    fontFamily:cs.fontFamily, fontSize:cs.fontSize, fontWeight:cs.fontWeight, lineHeight:cs.lineHeight, letterSpacing:cs.letterSpacing, color:cs.color, textAlign:cs.textAlign});
+  $('pd').append(c);
+  el.style.visibility = 'hidden';
+  return {c, r};
+}
+function pdCleanup(){
+  document.querySelectorAll('#pd .flyc').forEach(c => c.remove());
+  const {shell, pic, h2} = pdParts();
+  shell.style.willChange = '';
+  [pic, h2].forEach(el => { if (el) el.style.visibility = ''; });
+}
+const fontRatio = (a, b) => parseFloat(getComputedStyle(a).fontSize) / parseFloat(getComputedStyle(b).fontSize);
+function pdShow(src){
+  const {P, dim, shell, bar, pic, h2, rest} = pdParts();
+  pdAnims.forEach(a => a.cancel()); pdAnims = []; pdCleanup();
+  P.classList.remove('closing'); P.classList.add('on');
+  pdSrc = src;
+  if (!motionOK()) return;
+  const sr = src && rectOf(src.card), anims = [], flight = [], D = 560, fx = XFADE_MS / D;
+  anims.push(dim.animate([{opacity:0}, {opacity:1}], {duration:420, easing:'ease-out'}));
+  if (onScreen(sr)) {
+    mark(src.pic ? rectOf(src.pic) : sr);
+    shell.style.willChange = 'transform, opacity';
+    // карточка плавно уступает место слою (кроссфейд), без мгновенной подмены
+    anims.push(src.card.animate([{opacity:1}, {opacity:0, offset:fx}, {opacity:0}], {duration:D}));
+    anims.push(shell.animate([{transform:shellAt(sr, P), opacity:0, easing:EASE}, {opacity:1, offset:fx}, {transform:'none', opacity:1}], {duration:D}));
+    if (src.pic && pic) { const f = flyClone(pic); flight.push(f.c.animate([{transform:flipFrom(rectOf(src.pic), f.r)}, {transform:'none'}], {duration:D, easing:EASE})); }
+    if (src.title && h2) {
+      const a = rectOf(src.title), k = fontRatio(src.title, h2), f = flyClone(h2);
+      flight.push(f.c.animate([{transform:`translate(${a.left - f.r.left}px,${a.top - f.r.top}px) scale(${k})`}, {transform:'none'}], {duration:D, easing:EASE}));
+    } else if (h2) rest.unshift(h2);
+    // как только слои долетели — возвращаем настоящие фото и заголовок, клоны убираем (не ждём остальной текст)
+    anims.push(...flight);
+    allDone(flight).then(() => { if (pdAnims === anims) pdCleanup(); });
+  } else {
+    anims.push(shell.animate([{opacity:0, transform:'translateY(28px)'}, {opacity:1, transform:'none'}], {duration:420, easing:EASE}));
+    if (pic) anims.push(pic.animate([{opacity:0, transform:'scale(.96)'}, {opacity:1, transform:'none'}], {duration:420, easing:EASE}));
+    if (h2) rest.unshift(h2);
+  }
+  rest.forEach((el, n) => anims.push(el.animate([{opacity:0, transform:'translateY(14px)'}, {opacity:1, transform:'none'}],
+    {duration:440, delay:150 + n * 35, easing:EASE, fill:'backwards'})));
+  anims.push(bar.animate([{transform:'translateY(110%)'}, {transform:'none'}], {duration:500, delay:90, easing:EASE, fill:'backwards'}));
+  pdAnims = anims;
+  allDone(anims).then(() => { if (pdAnims !== anims) return; pdAnims = []; pdCleanup(); });
+}
+function pdClose(){
+  const {P, dim, shell, bar, pic, h2, rest} = pdParts();
+  if (!P.classList.contains('on') || P.classList.contains('closing')) return;
+  pd = null;
+  pdAnims.forEach(a => { try { a.finish(); } catch {} }); pdAnims = []; pdCleanup();
+  const src = pdSrc; pdSrc = null;
+  let finished = false, safety = 0;
+  const done = list => {
+    if (finished) return; finished = true; clearTimeout(safety);
+    P.classList.remove('on', 'closing');
+    list.forEach(a => a.cancel()); pdCleanup();
+    if (src?.card) { src.card.style.visibility = ''; src.card.style.willChange = ''; }
+    syncBack();
+  };
+  if (!motionOK()) return done([]);
+  P.classList.add('closing');
+  const D = CLOSE_MS, early = {duration:Math.round(D * .4), easing:'ease-out', fill:'forwards'}, f = (D - XFADE_MS) / D;
+  const sr = src?.card?.isConnected && rectOf(src.card), anims = [];
+  anims.push(dim.animate([{opacity:1}, {opacity:0}], {duration:D, easing:CLOSE_EASE, fill:'forwards'}));
+  // текст и нижняя панель уходят в первые ~40% времени — до того, как слой подойдёт к краю карточки
+  anims.push(bar.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(16px)'}], early));
+  if (onScreen(sr)) {
+    mark(src.pic ? rectOf(src.pic) : sr);
+    const fp = src.pic && pic ? flyClone(pic) : null, ft = src.title && h2 ? flyClone(h2) : null;
+    (ft ? rest : [h2, ...rest]).forEach(el => el && anims.push(el.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(10px)'}], early)));
+    shell.style.willChange = 'transform, opacity';
+    // слой летит в карточку и растворяется за ~70 мс до финиша, карточка в сетке в это время проявляется
+    const flight = to => [{transform:'none', opacity:1, easing:CLOSE_EASE}, {opacity:1, offset:f}, {transform:to, opacity:0}];
+    anims.push(shell.animate(flight(shellAt(sr, P)), {duration:D, fill:'forwards'}));
+    if (fp) anims.push(fp.c.animate(flight(flipFrom(rectOf(src.pic), fp.r)), {duration:D, fill:'forwards'}));
+    if (ft) { const a = rectOf(src.title), k = fontRatio(src.title, h2);
+      anims.push(ft.c.animate(flight(`translate(${a.left - ft.r.left}px,${a.top - ft.r.top}px) scale(${k})`), {duration:D, fill:'forwards'})); }
+    src.card.style.willChange = 'opacity';
+    anims.push(src.card.animate([{visibility:'hidden', opacity:0}, {visibility:'hidden', opacity:0, offset:f}, {visibility:'visible', opacity:1}], {duration:D, easing:'linear'}));
+  } else {                                     // карточка ушла за экран — мягкий fade + scale вниз
+    rest.concat(h2 || []).forEach(el => anims.push(el.animate([{opacity:1}, {opacity:0}], early)));
+    anims.push(P.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(14px) scale(.94)'}], {duration:D, easing:CLOSE_EASE, fill:'forwards'}));
+  }
+  safety = setTimeout(() => done(anims), D + 250);   // страховка, если событие окончания не придёт
+  allDone(anims).then(() => done(anims));
+}
+
+// навигационное меню из кнопки в правом верхнем углу
+let popAnims = [];
+const popItems = () => [...$('popCard').querySelectorAll('button, hr')];
+function popOpen(){
+  const pop = $('pop'); if (!pop.hidden) return;
+  pop.hidden = false; $('menuBtn').setAttribute('aria-expanded', 'true');
+  $('popCount').textContent = count();
+  $('popCard').querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === tab));
+  const br = rectOf($('menuBtn')), cr = rectOf($('popCard'));
+  $('popCard').style.transformOrigin = `${br.left + br.width / 2 - cr.left}px ${br.top + br.height / 2 - cr.top}px`;   // растём из кнопки
+  mark(br); syncBack(); haptic();
+  popAnims.forEach(a => a.cancel()); popAnims = [];
+  if (!motionOK()) return;
+  popAnims.push($('popDim').animate([{opacity:0}, {opacity:1}], {duration:300, easing:'ease-out'}));
+  popAnims.push($('popCard').animate([{opacity:0, transform:'scale(.12)'}, {opacity:1, transform:'none'}], {duration:440, easing:EASE}));
+  popItems().forEach((el, n) => popAnims.push(el.animate([{opacity:0, transform:'translateY(-6px)'}, {opacity:1, transform:'none'}], {duration:320, delay:70 + n * 28, easing:EASE, fill:'backwards'})));
+  popAnims.push($('menuBtn').animate([{transform:'scale(1)'}, {transform:'scale(.9)'}, {transform:'scale(1)'}], {duration:300, easing:EASE}));
+  const mine = popAnims; allDone(mine).then(() => { if (popAnims === mine) popAnims = []; });
+}
+function popClose(){
+  const pop = $('pop'); if (pop.hidden || pop.dataset.closing) return;
+  $('menuBtn').setAttribute('aria-expanded', 'false');
+  popAnims.forEach(a => { try { a.finish(); } catch {} }); popAnims = [];
+  const done = list => { pop.hidden = true; delete pop.dataset.closing; list.forEach(a => a.cancel()); $('popCard').style.transformOrigin = ''; syncBack(); };
+  if (!motionOK()) return done([]);
+  pop.dataset.closing = '1';
+  const list = [   // сворачиваемся обратно в кнопку
+    $('popDim').animate([{opacity:1}, {opacity:0}], {duration:260, easing:'ease-in', fill:'forwards'}),
+    $('popCard').animate([{opacity:1, transform:'none'}, {opacity:0, transform:'scale(.12)'}], {duration:300, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'})
+  ];
+  allDone(list).then(() => done(list));
+}
+$('menuBtn').onclick = () => $('pop').hidden ? popOpen() : popClose();
+$('popDim').onclick = popClose;
+$('popCard').onclick = e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const t = b.dataset.go; popClose();
+  if (t === 'cart') openCart(); else if (t !== tab) go(t); else window.scrollTo({top:0, behavior:'smooth'});
 };
 
 // Снегопад

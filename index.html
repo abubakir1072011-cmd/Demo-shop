@@ -295,8 +295,8 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
 
 <script>
 const CONFIG = {
-  BOT_TOKEN: '9080614099:AAF41zRQDHrz0Y7geAieCtW1YegJDQ1H2aw',
-  CHAT_ID: '1494090573',
+  // Заказы уходят на наш сервер (Cloudflare Worker), токен бота хранится там как секрет
+  ORDER_URL: 'https://deli-catz-orders.abubakir1072011.workers.dev',
   // Гео-API на вашем бэкенде (ключи геокодера хранятся там, не здесь)
   API_BASE: '',      // '' = тот же домен: /api/geocode, /api/reverse-geocode, /api/check-zone
   GEO_MOCK: true     // true — если API недоступно, работают тестовые моки. Перед запуском с бэкендом поставьте false
@@ -546,10 +546,10 @@ $('f').onsubmit = async e => {
     const ctrl = new AbortController(), to = setTimeout(() => ctrl.abort(), 15000);
     let res, data;
     try {
-      res = await fetch(`https://api.telegram.org/bot${CONFIG.BOT_TOKEN}/sendMessage`, {
+      res = await fetch(CONFIG.ORDER_URL, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({chat_id: CONFIG.CHAT_ID, text, parse_mode: 'HTML'}),
+        body: JSON.stringify({text, initData: tg?.initData || ''}),
         signal: ctrl.signal
       });
       data = await res.json().catch(() => ({}));
@@ -566,9 +566,9 @@ $('f').onsubmit = async e => {
     try { tg?.HapticFeedback?.notificationOccurred('success'); } catch {}
   } catch (err) {
     $('msg').textContent = err?.name === 'AbortError'
-      ? 'Telegram долго не отвечает. Заказ мог дойти — при повторе он придёт с тем же номером.'
+      ? 'Сервер долго не отвечает. Заказ мог дойти — при повторе он придёт с тем же номером.'
       : err instanceof TypeError
-      ? 'Нет ответа от Telegram. Проверьте интернет и попробуйте ещё раз.'
+      ? 'Нет ответа от сервера заказов. Проверьте интернет и попробуйте ещё раз.'
       : 'Заказ не отправлен: ' + err.message;
   } finally {
     sending = false;

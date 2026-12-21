@@ -49,6 +49,7 @@ section{padding:22px 20px}
 .pm{width:38px;height:38px;border-radius:50%;background:var(--btn);color:#fff;font-size:22px;line-height:1;flex:none}
 .pm:disabled{background:var(--pill);color:#9a978c}
 .step{display:flex;align-items:center;gap:6px;height:38px;color:var(--ink);transform-origin:right center;animation:morph .4s var(--ease)}
+#lines .step{animation:none}
 .step button{width:38px;height:38px;border-radius:50%;background:var(--btn);color:#fff;font-size:22px;line-height:1}.step b{min-width:18px;text-align:center;font-weight:600;font-size:16px}
 .round{position:fixed;top:calc(var(--top) + 14px);z-index:50;border-radius:99px;box-shadow:0 8px 20px rgba(31,29,25,.25)}
 #badge{right:14px;background:var(--ink);color:var(--card);padding:9px 16px;font-weight:500}
@@ -403,7 +404,20 @@ function grid(){
 function refresh(){
   for (const id in cart) if (!find(id)?.stock) delete cart[id];
   xcart = xcart.filter(x => find(x.id)?.stock);
-  document.querySelectorAll('[data-ctl]').forEach(el => { const i = find(el.dataset.ctl); el.innerHTML = ctl(i); });
+  // обновляем только те кнопки, у которых что-то изменилось: анимация не перезапускается на других товарах
+  document.querySelectorAll('[data-ctl]').forEach(el => {
+    const i = find(el.dataset.ctl), html = ctl(i);
+    if (el.dataset.h === html) return;
+    const b = el.querySelector('.step b');
+    if (b && i.stock && cart[i.id]) {   // поменялось только количество — меняем цифру и анимируем только этот товар
+      b.textContent = cart[i.id];
+      const st = el.querySelector('.step');
+      st.getAnimations().forEach(x => x.cancel());
+      st.animate([{transform:'scale(.7)', opacity:.5}, {transform:'none', opacity:1}], {duration:400, easing:'cubic-bezier(.22,1,.36,1)'});
+    }
+    else el.innerHTML = html;
+    el.dataset.h = html;
+  });
   const list = picked();
   const rows = list.map(i => `<div class="line"><span>${i.name}<br><small>${money(i.price * cart[i.id])}</small></span><span class="ctl" data-ctl="${i.id}">${ctl(i)}</span><button class="x" data-id="${i.id}" data-d="-99" aria-label="Удалить">×</button></div>`).join('')
     + xcart.map((x, n) => `<div class="line"><span>${find(x.id).name}<br><small>+ ${esc(x.adds.map(a => ad(a).name).join(', '))}<br>${money(xsum(x))}</small></span><span class="ctl"><div class="step"><button data-xi="${n}" data-xd="-1" aria-label="Убрать">−</button><b>${x.qty}</b><button data-xi="${n}" data-xd="1" aria-label="Добавить">+</button></div></span><button class="x" data-xi="${n}" data-xd="-99" aria-label="Удалить">×</button></div>`).join('');

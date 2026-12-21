@@ -509,7 +509,7 @@ $('f').onsubmit = async e => {
     $('msg').textContent = needAddr ? 'Укажите адрес, выберите точку на карте или определите местоположение.' : 'Заполните имя и телефон (не меньше 7 цифр).';
     return;
   }
-  if (mode === 'delivery' && addr.zoneStatus === 'out') { $('msg').textContent = 'Адрес вне зоны доставки. Выберите другой адрес или «С собой».'; return; }
+  if (mode === 'delivery' && addr.zoneStatus === 'out') { $('msg').textContent = 'Адрес вне зоны доставки (за пределами Ташкента). Доступен самовывоз — «С собой», или уточните доставку у оператора.'; return; }
   if (mode === 'delivery' && addr.zoneStatus === 'checking') { $('msg').textContent = 'Проверяем зону доставки, секунду…'; return; }
   const u = tg?.initDataUnsafe?.user;
   const lines = [
@@ -525,7 +525,7 @@ $('f').onsubmit = async e => {
     lines.push(`📍 Адрес: ${esc(addr.address.trim())}`);
     if (f.comment) lines.push(`💬 Комментарий: ${esc(f.comment)}`);
     if (addr.lat != null) lines.push(`🗺 Карта: https://maps.google.com/?q=${addr.lat.toFixed(6)},${addr.lng.toFixed(6)}`);
-    lines.push(`🧭 Зона: ${ZONE_TXT[addr.zoneStatus]} · ${SRC_TXT[addr.source]}`);
+    lines.push(`🧭 Зона: ${ZONE_TXT[addr.zoneStatus]}${addr.zoneStatus === 'in' && addr.lat != null ? ` (${zoneEta(addr.lat, addr.lng)})` : ''} · ${SRC_TXT[addr.source]}`);
   }
   lines.push(`💳 Оплата: ${esc(pay)}`, '', '🧾 <b>Блюда:</b>',
     ...lineItems().flatMap(l => [`• ${esc(l.name)} × ${l.qty} = ${money(l.sum)}`, ...(l.adds.length ? [`   + ${esc(l.adds.join(', '))}`] : [])]),
@@ -752,7 +752,36 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
 // ===== Адрес доставки: GPS, карта с пином, поиск адреса =====
 // Тестовые данные только для моков (GEO_MOCK). Реальную зону и адреса отдаёт ваш бэкенд.
 const SHOP = {lat:41.3111, lng:69.2797};   // кухня: центр карты по умолчанию и центр зоны в моках — замените на свои координаты
-const MOCK_ZONE_KM = 7;
+// Зона доставки — весь Ташкент: границы города (внешние контуры, [lng, lat]).
+// Источник: geoBoundaries, UZB ADM1 «Tashkent» (UZ-TK), CC BY 4.0. Можно заменить актуальным контуром.
+const TASHKENT_POLY = [[[69.1219,41.2655],[69.1231,41.2671],[69.1315,41.269],[69.1399,41.2752],[69.141,41.2779],[69.1475,41.281],[69.1463,41.2758],[69.1479,41.262],[69.164,41.2489],[69.1664,41.2418],[69.1632,41.2352],[69.1755,41.2213],[69.1736,41.2167],[69.1852,41.2108],[69.1866,41.2125],[69.1856,41.216],[69.1884,41.2167],[69.1858,41.2189],[69.186,41.2207],[69.1876,41.2206],[69.1866,41.2226],[69.1891,41.2226],[69.188,41.2239],[69.1917,41.2251],[69.1943,41.2306],[69.2007,41.2351],[69.2013,41.2402],[69.2151,41.248],[69.2157,41.2524],[69.217,41.2524],[69.2177,41.2461],[69.2027,41.2291],[69.2057,41.2246],[69.1901,41.2053],[69.1913,41.2036],[69.2013,41.2034],[69.2033,41.1983],[69.1988,41.1952],[69.1873,41.1917],[69.1798,41.1822],[69.1937,41.1832],[69.1966,41.1868],[69.2019,41.1886],[69.2351,41.1908],[69.2317,41.182],[69.2262,41.1768],[69.231,41.1719],[69.2361,41.1691],[69.239,41.171],[69.2596,41.1706],[69.2618,41.184],[69.2563,41.1917],[69.2638,41.1967],[69.2813,41.2044],[69.2952,41.2081],[69.311,41.2154],[69.3212,41.2245],[69.3228,41.2201],[69.3271,41.2241],[69.3297,41.2235],[69.3308,41.226],[69.3352,41.2257],[69.3342,41.2234],[69.3416,41.2287],[69.3464,41.2246],[69.349,41.2255],[69.3504,41.2317],[69.3579,41.2392],[69.3645,41.2435],[69.3685,41.2435],[69.373,41.247],[69.3756,41.2462],[69.3742,41.2434],[69.3829,41.2429],[69.3874,41.2389],[69.3925,41.2421],[69.3928,41.2476],[69.3841,41.2545],[69.3968,41.2632],[69.3978,41.2655],[69.3901,41.2665],[69.3743,41.2781],[69.3717,41.2848],[69.3773,41.2865],[69.377,41.2896],[69.3731,41.2906],[69.3667,41.2976],[69.3821,41.3048],[69.3806,41.306],[69.3747,41.3048],[69.375,41.3022],[69.3632,41.3001],[69.3601,41.3056],[69.3488,41.3075],[69.3502,41.3126],[69.3764,41.3316],[69.3792,41.3348],[69.3805,41.3416],[69.3871,41.3398],[69.3929,41.3421],[69.395,41.3391],[69.4076,41.344],[69.3988,41.3556],[69.3949,41.3549],[69.3959,41.3607],[69.4008,41.3624],[69.4007,41.366],[69.4045,41.3678],[69.4029,41.3697],[69.3983,41.367],[69.3962,41.3677],[69.3944,41.3654],[69.3922,41.3671],[69.3754,41.3613],[69.3638,41.3625],[69.3566,41.3558],[69.351,41.3547],[69.3435,41.3562],[69.3246,41.3701],[69.317,41.3844],[69.2851,41.3838],[69.2618,41.3971],[69.239,41.3986],[69.2325,41.3977],[69.2157,41.3874],[69.2113,41.3867],[69.2105,41.384],[69.1689,41.3568],[69.1657,41.3511],[69.1623,41.3331],[69.1591,41.3307],[69.1589,41.3285],[69.1549,41.3272],[69.1544,41.3207],[69.1466,41.3137],[69.1491,41.3082],[69.1485,41.3051],[69.1385,41.2949],[69.1383,41.2924],[69.1321,41.288],[69.1349,41.2841],[69.1335,41.2789],[69.1315,41.2789],[69.1288,41.2761],[69.1253,41.2701],[69.1228,41.2698],[69.1219,41.2655]],[[69.4276,41.4004],[69.4283,41.3985],[69.4338,41.3994],[69.4396,41.3975],[69.46,41.4017],[69.4696,41.4057],[69.471,41.4081],[69.4679,41.4072],[69.4644,41.4093],[69.4735,41.4146],[69.4717,41.4157],[69.4647,41.4121],[69.4626,41.4087],[69.4549,41.4044],[69.4436,41.4077],[69.439,41.4056],[69.4408,41.4035],[69.4356,41.401],[69.4333,41.4035],[69.4357,41.4053],[69.4348,41.4065],[69.4298,41.407],[69.4321,41.4029],[69.4276,41.4004]]];
+const TASHKENT_BBOX = {minLat:41.16, maxLat:41.42, minLng:69.11, maxLng:69.42};   // запасной вариант, если контур недоступен
+function inRing(lat, lng, ring){   // ray casting
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function localZone(lat, lng){
+  const polyOk = Array.isArray(TASHKENT_POLY) && TASHKENT_POLY.length && TASHKENT_POLY.every(rg => Array.isArray(rg) && rg.length >= 4);
+  if (polyOk) return {status: TASHKENT_POLY.some(rg => inRing(lat, lng, rg)) ? 'in' : 'out', via:'polygon'};
+  const b = TASHKENT_BBOX;
+  return {status: lat >= b.minLat && lat <= b.maxLat && lng >= b.minLng && lng <= b.maxLng ? 'in' : 'out', via:'bbox'};
+}
+// Сначала спрашиваем бэкенд (/api/check-zone); если он недоступен — проверяем по контуру Ташкента прямо в приложении
+async function zoneFor(lat, lng, signal){
+  try { return await geoApi('/api/check-zone', {lat, lng}, () => localZone(lat, lng), signal); }
+  catch (e) { if (e?.name === 'AbortError') throw e; return localZone(lat, lng); }
+}
+// Примерное время по удалённости от кухни (подзона)
+function zoneEta(lat, lng){
+  if (lat == null) return '';
+  const km = kmTo(SHOP, {lat, lng});
+  return km <= 6 ? '≈35–45 мин' : km <= 12 ? '≈45–60 мин' : '≈60–75 мин';
+}
+const OUT_TXT = 'Вне зоны доставки — доступен самовывоз или уточнение у оператора';
 const MOCK_PLACES = [
   {address:'Тест: сквер Амира Темура', lat:41.3111, lng:69.2797},
   {address:'Тест: базар Чорсу', lat:41.3264, lng:69.2367},
@@ -760,7 +789,8 @@ const MOCK_PLACES = [
   {address:'Тест: Tashkent City Park', lat:41.3160, lng:69.2480},
   {address:'Тест: Magic City', lat:41.3027, lng:69.2470},
   {address:'Тест: Юнусабад, 4-й квартал', lat:41.3640, lng:69.2870},
-  {address:'Тест: Сергели (вне зоны)', lat:41.2240, lng:69.2200}
+  {address:'Тест: Сергели', lat:41.2240, lng:69.2200},
+  {address:'Тест: Чирчик (вне зоны)', lat:41.4689, lng:69.5822}
 ];
 const ZONE_TXT = {in:'в зоне доставки', out:'вне зоны доставки', unknown:'не проверена', checking:'проверяется'};
 const SRC_TXT = {gps:'по GPS', pin:'точка на карте', search:'из поиска', manual:'введён вручную'};
@@ -779,7 +809,7 @@ function normAddrs(list){   // поддерживает и старый форм
 const mock = {
   geocode: q => { const n = norm(q); return MOCK_PLACES.filter(p => norm(p.address).includes(n)).slice(0, 5); },
   reverse: (lat, lng) => { const p = MOCK_PLACES.find(x => kmTo(x, {lat, lng}) < .35); return {address: p ? p.address : coordsTxt(lat, lng)}; },
-  zone: (lat, lng) => ({status: kmTo(SHOP, {lat, lng}) <= MOCK_ZONE_KM ? 'in' : 'out'})
+  zone: (lat, lng) => localZone(lat, lng)
 };
 // Безопасный слой API: только наш бэкенд, initData для проверки подписи на сервере, мок — лишь если разрешён
 async function geoApi(path, params, mockFn, signal){
@@ -807,7 +837,7 @@ function renderAddr(){
   const z = $('zst');
   z.className = 'zst' + (addr.zoneStatus === 'in' ? ' in' : addr.zoneStatus === 'out' ? ' out' : '');
   z.textContent = !addr.address ? '' : addr.zoneStatus === 'checking' ? 'Проверяем зону доставки…'
-    : `${addr.zoneStatus === 'in' ? '✅ В зоне доставки' : addr.zoneStatus === 'out' ? '⛔ Вне зоны доставки' : '⚠️ Зона не проверена'} · ${SRC_TXT[addr.source]}`;
+    : `${addr.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(addr.lat, addr.lng)}` : addr.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зона не проверена'} · ${SRC_TXT[addr.source]}`;
 }
 function setAddr(a){
   zoneSeq++;   // отменяем незавершённую проверку зоны для прежнего адреса
@@ -819,7 +849,7 @@ async function recheckZone(){
   const my = ++zoneSeq, {lat, lng} = addr;
   addr.zoneStatus = 'checking'; renderAddr();
   let st = 'unknown';
-  try { st = cleanZone(await geoApi('/api/check-zone', {lat, lng}, () => mock.zone(lat, lng))); } catch {}
+  try { st = cleanZone(await zoneFor(lat, lng)); } catch {}
   if (my !== zoneSeq) return;
   addr.zoneStatus = st; renderAddr();
 }
@@ -841,7 +871,7 @@ $('geoBtn').onclick = () => mpOpen(true);
 
 // --- экран карты ---
 let map = null, leafletP = null, prog = false, userMoved = false, revT, geoCtrl, geoSeq = 0, sugT, sugCtrl, sugSeq = 0, sugs = [], gpsTok = 0, gpsBusy = false;
-let pick = {...EMPTY_ADDR(), loading:false};
+let pick = {...EMPTY_ADDR(), loading:false}, gpsErr = '';
 // Leaflet 1.9.4: основной CDN + запасной, с проверкой целостности (SRI)
 const LEAFLET_SRC = [
   {css:'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', js:'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'},
@@ -934,12 +964,14 @@ function renderPick(){
   $('mpAddr').textContent = pick.loading ? 'Определяем адрес…' : pick.address || 'Передвиньте карту — пин укажет точку доставки';
   const z = $('mpZone');
   z.className = 'zst' + (pick.zoneStatus === 'in' ? ' in' : pick.zoneStatus === 'out' ? ' out' : '');
-  z.textContent = !pick.address && !busy ? '' : busy ? 'Проверяем зону доставки…'
-    : pick.zoneStatus === 'in' ? '✅ В зоне доставки' : pick.zoneStatus === 'out' ? '⛔ Вне зоны доставки — выберите другую точку или «С собой»' : '⚠️ Зону проверить не удалось — уточним по телефону';
+  if (!pick.address && !busy && gpsErr) { z.className = 'zst out'; z.textContent = '📍 ' + gpsErr; }
+  else z.textContent = !pick.address && !busy ? '' : busy ? 'Проверяем зону доставки…'
+    : pick.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(pick.lat, pick.lng)}` : pick.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зону проверить не удалось — уточним по телефону';
   $('mpOk').disabled = busy || !pick.address || pick.zoneStatus === 'out';
   $('mpOk').textContent = pick.zoneStatus === 'out' && !busy ? 'Вне зоны доставки' : 'Продолжить';
 }
 function schedulePoint(lat, lng, source){
+  gpsErr = '';
   clearTimeout(revT); geoCtrl?.abort(); geoSeq++;
   pick = {...EMPTY_ADDR(), lat, lng, source, zoneStatus:'checking', loading:true};
   renderPick();
@@ -952,7 +984,7 @@ async function resolvePoint(lat, lng, source, knownAddress){
   renderPick();
   const [rev, zone] = await Promise.allSettled([
     knownAddress ? Promise.resolve({address:knownAddress}) : geoApi('/api/reverse-geocode', {lat, lng}, () => mock.reverse(lat, lng), sig),
-    geoApi('/api/check-zone', {lat, lng}, () => mock.zone(lat, lng), sig)
+    zoneFor(lat, lng, sig)
   ]);
   if (my !== geoSeq) return;   // пришёл устаревший ответ
   pick = {address: (rev.status === 'fulfilled' && cleanText(rev.value?.address)) || coordsTxt(lat, lng), lat, lng, source,
@@ -1001,9 +1033,9 @@ function gpsLocate(){
   if (gpsBusy) return;
   if (!navigator.geolocation) { toast('Геолокация недоступна — выберите точку на карте', 3500); return; }
   const tok = ++gpsTok;
-  gpsBusy = true; userMoved = false;
+  gpsBusy = true; userMoved = false; gpsErr = '';
   $('mpGps').disabled = true; $('mpGps').innerHTML = '<i class="spin"></i>Определяем…';
-  const fail = m => { if (tok !== gpsTok) return; gpsTok++; gpsDone(); toast(m, 4000); };
+  const fail = m => { if (tok !== gpsTok) return; gpsTok++; gpsDone(); gpsErr = m; renderPick(); toast(m, 4000); };   // координаты не подставляем — остаётся ручной выбор пина
   const guard = setTimeout(() => fail('Не удалось определить местоположение — выберите точку на карте'), 11000);   // некоторые WebView не вызывают колбэк
   navigator.geolocation.getCurrentPosition(p => {
     clearTimeout(guard);
@@ -1113,6 +1145,9 @@ function pdCleanup(){
   shell.style.willChange = '';
   [pic, h2].forEach(el => { if (el) el.style.visibility = ''; });
 }
+const isRoundSrc = src => !!src?.pic?.classList?.contains('circ');
+// для круга берём внутреннюю картинку (без светлой обводки), чтобы фото село ровно в круг
+const srcPicRect = src => src?.pic ? rectOf(isRoundSrc(src) ? (src.pic.querySelector('img') || src.pic) : src.pic) : null;
 const fontRatio = (a, b) => parseFloat(getComputedStyle(a).fontSize) / parseFloat(getComputedStyle(b).fontSize);
 function pdShow(src){
   const {P, dim, shell, bar, pic, h2, rest} = pdParts();
@@ -1127,8 +1162,19 @@ function pdShow(src){
     shell.style.willChange = 'transform, opacity';
     // карточка плавно уступает место слою (кроссфейд), без мгновенной подмены
     anims.push(src.card.animate([{opacity:1}, {opacity:0, offset:fx}, {opacity:0}], {duration:D}));
-    anims.push(shell.animate([{transform:shellAt(sr, P), opacity:0, easing:EASE}, {opacity:1, offset:fx}, {transform:'none', opacity:1}], {duration:D}));
-    if (src.pic && pic) { const f = flyClone(pic); flight.push(f.c.animate([{transform:flipFrom(rectOf(src.pic), f.r)}, {transform:'none'}], {duration:D, easing:EASE})); }
+    const round = isRoundSrc(src), pr = srcPicRect(src);
+    if (round) {   // из круга «Хитов»: фон проявляется постепенно из круга, а не прямоугольником поверх зелёного блока
+      anims.push(shell.animate([{transform:shellAt(pr, P), opacity:0, easing:EASE}, {opacity:0, offset:.12}, {opacity:1, offset:.45}, {transform:'none', opacity:1}], {duration:D}));
+    } else anims.push(shell.animate([{transform:shellAt(sr, P), opacity:0, easing:EASE}, {opacity:1, offset:fx}, {transform:'none', opacity:1}], {duration:D}));
+    if (src.pic && pic) {
+      const f = flyClone(pic), from = flipFrom(pr, f.r);
+      flight.push(f.c.animate([{transform:from}, {transform:'none'}], {duration:D, easing:EASE}));
+      if (round) {   // круглый слой под квадратным: углы фото плавно «дорастают», без смены формы рывком
+        f.c.style.borderRadius = '50%';
+        const sq = flyClone(pic);
+        flight.push(sq.c.animate([{transform:from, opacity:0, easing:EASE}, {opacity:0, offset:.18}, {opacity:1, offset:.7}, {transform:'none', opacity:1}], {duration:D}));
+      }
+    }
     if (src.title && h2) {
       const a = rectOf(src.title), k = fontRatio(src.title, h2), f = flyClone(h2);
       flight.push(f.c.animate([{transform:`translate(${a.left - f.r.left}px,${a.top - f.r.top}px) scale(${k})`}, {transform:'none'}], {duration:D, easing:EASE}));
@@ -1181,10 +1227,12 @@ async function pdClose(){
     return allDone(anims).then(done);
   }
   // 1) готовим летящее фото заранее (декодировано), страница в это время стоит на месте
-  const fp = src.pic && pic ? await flyCloneReady(pic) : null;
+  const round = isRoundSrc(src), pr = srcPicRect(src);
+  const [fp, sq] = src.pic && pic ? await Promise.all([flyCloneReady(pic), round ? flyCloneReady(pic) : null]) : [null, null];
   if (finished) return;
+  if (round && fp) fp.c.style.borderRadius = '50%';
   const D = 380, k = t => ({offset:t});
-  const picTo = fp && flipFrom(rectOf(src.pic), fp.r);
+  const picTo = fp && flipFrom(pr, fp.r);
   mark(src.pic ? rectOf(src.pic) : sr);
   shell.style.willChange = 'transform, opacity';
   src.card.style.willChange = 'opacity';
@@ -1192,13 +1240,14 @@ async function pdClose(){
   anims.push(dim.animate([{opacity:1}, {opacity:0}], {duration:D, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'}));
   anims.push(bar.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(16px)'}], {duration:D * .4, easing:'ease-out', fill:'forwards'}));
   [h2, ...rest].forEach(el => el && anims.push(el.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(8px)'}], {duration:D * .4, easing:'ease-out', fill:'forwards'})));
-  anims.push(shell.animate([
-    {transform:'none', opacity:1, easing:CLOSE_EASE},
-    {opacity:1, ...k(.5), easing:'ease-in-out'},
-    {transform:shellAt(sr, P), opacity:0}
-  ], {duration:D, fill:'forwards'}));
+  anims.push(shell.animate(round
+    ? [{transform:'none', opacity:1, easing:CLOSE_EASE}, {opacity:1, ...k(.12), easing:'ease-in-out'}, {opacity:0, ...k(.5)}, {transform:shellAt(pr, P), opacity:0}]   // фон уходит до того, как долетит до зелёного блока
+    : [{transform:'none', opacity:1, easing:CLOSE_EASE}, {opacity:1, ...k(.5), easing:'ease-in-out'}, {transform:shellAt(sr, P), opacity:0}],
+    {duration:D, fill:'forwards'}));
   // 3) фото летит в карточку и остаётся непрозрачным до конца — без «бледного» двойного кадра
   if (fp) anims.push(fp.c.animate([{transform:'none'}, {transform:picTo}], {duration:D, easing:CLOSE_EASE, fill:'forwards'}));
+  // для круга: квадратный слой сверху плавно теряет углы, снизу остаётся круг — садится в круг без рывка
+  if (sq) anims.push(sq.c.animate([{transform:'none', opacity:1, easing:CLOSE_EASE}, {opacity:1, ...k(.15)}, {opacity:0, ...k(.6)}, {transform:picTo, opacity:0}], {duration:D, fill:'forwards'}));
   // 4) карточка в сетке проявляется под летящим фото: текст и фон карточки появляются плавно, фото совпадает пиксель в пиксель
   anims.push(src.card.animate([{opacity:0}, {opacity:0, ...k(.32), easing:'ease-in-out'}, {opacity:1, ...k(.9)}, {opacity:1}], {duration:D, fill:'forwards'}));
   safety = setTimeout(done, D + 300);       // страховка, если событие окончания не придёт

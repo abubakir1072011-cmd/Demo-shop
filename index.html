@@ -1133,46 +1133,62 @@ function pdShow(src){
   pdAnims = anims;
   allDone(anims).then(() => { if (pdAnims !== anims) return; pdAnims = []; pdCleanup(); });
 }
-function pdClose(){
+// Клон фото, готовый к полёту: ждём декодирования картинки, чтобы на iOS не было пустых кадров
+async function flyCloneReady(el){
+  const r = rectOf(el), f = flyClone(el);
+  el.style.visibility = '';                 // пока клон декодируется, на экране остаётся настоящее фото
+  f.c.style.visibility = 'hidden';
+  await Promise.race([Promise.all([...f.c.querySelectorAll('img')].map(i => i.decode ? i.decode().catch(() => {}) : 0)), new Promise(res => setTimeout(res, 80))]);
+  await new Promise(res => requestAnimationFrame(res));
+  f.c.style.visibility = ''; el.style.visibility = 'hidden';
+  return {c:f.c, r};
+}
+async function pdClose(){
   const {P, dim, shell, bar, pic, h2, rest} = pdParts();
   if (!P.classList.contains('on') || P.classList.contains('closing')) return;
   pd = null;
   pdAnims.forEach(a => { try { a.finish(); } catch {} }); pdAnims = []; pdCleanup();
   const src = pdSrc; pdSrc = null;
   let finished = false, safety = 0;
-  const done = list => {
+  const anims = [];
+  const done = () => {
     if (finished) return; finished = true; clearTimeout(safety);
     P.classList.remove('on', 'closing');
-    list.forEach(a => a.cancel()); pdCleanup();
+    anims.forEach(a => a.cancel()); pdCleanup();
     if (src?.card) { src.card.style.visibility = ''; src.card.style.willChange = ''; }
     syncBack();
   };
-  if (!motionOK()) return done([]);
+  if (!motionOK()) return done();
   P.classList.add('closing');
-  const D = CLOSE_MS, early = {duration:Math.round(D * .4), easing:'ease-out', fill:'forwards'}, f = (D - XFADE_MS) / D;
-  const sr = src?.card?.isConnected && rectOf(src.card), anims = [];
-  anims.push(dim.animate([{opacity:1}, {opacity:0}], {duration:D, easing:CLOSE_EASE, fill:'forwards'}));
-  // текст и нижняя панель уходят в первые ~40% времени — до того, как слой подойдёт к краю карточки
-  anims.push(bar.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(16px)'}], early));
-  if (onScreen(sr)) {
-    mark(src.pic ? rectOf(src.pic) : sr);
-    const fp = src.pic && pic ? flyClone(pic) : null, ft = src.title && h2 ? flyClone(h2) : null;
-    (ft ? rest : [h2, ...rest]).forEach(el => el && anims.push(el.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(10px)'}], early)));
-    shell.style.willChange = 'transform, opacity';
-    // слой летит в карточку и растворяется за ~70 мс до финиша, карточка в сетке в это время проявляется
-    const flight = to => [{transform:'none', opacity:1, easing:CLOSE_EASE}, {opacity:1, offset:f}, {transform:to, opacity:0}];
-    anims.push(shell.animate(flight(shellAt(sr, P)), {duration:D, fill:'forwards'}));
-    if (fp) anims.push(fp.c.animate(flight(flipFrom(rectOf(src.pic), fp.r)), {duration:D, fill:'forwards'}));
-    if (ft) { const a = rectOf(src.title), k = fontRatio(src.title, h2);
-      anims.push(ft.c.animate(flight(`translate(${a.left - ft.r.left}px,${a.top - ft.r.top}px) scale(${k})`), {duration:D, fill:'forwards'})); }
-    src.card.style.willChange = 'opacity';
-    anims.push(src.card.animate([{visibility:'hidden', opacity:0}, {visibility:'hidden', opacity:0, offset:f}, {visibility:'visible', opacity:1}], {duration:D, easing:'linear'}));
-  } else {                                     // карточка ушла за экран — мягкий fade + scale вниз
-    rest.concat(h2 || []).forEach(el => anims.push(el.animate([{opacity:1}, {opacity:0}], early)));
-    anims.push(P.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(14px) scale(.94)'}], {duration:D, easing:CLOSE_EASE, fill:'forwards'}));
+  const sr = src?.card?.isConnected && rectOf(src.card);
+  if (!onScreen(sr)) {                       // карточка ушла за экран — мягкий fade + scale вниз
+    anims.push(P.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(14px) scale(.94)'}], {duration:300, easing:CLOSE_EASE, fill:'forwards'}));
+    safety = setTimeout(done, 550);
+    return allDone(anims).then(done);
   }
-  safety = setTimeout(() => done(anims), D + 250);   // страховка, если событие окончания не придёт
-  allDone(anims).then(() => done(anims));
+  // 1) готовим летящее фото заранее (декодировано), страница в это время стоит на месте
+  const fp = src.pic && pic ? await flyCloneReady(pic) : null;
+  if (finished) return;
+  const D = 380, k = t => ({offset:t});
+  const picTo = fp && flipFrom(rectOf(src.pic), fp.r);
+  mark(src.pic ? rectOf(src.pic) : sr);
+  shell.style.willChange = 'transform, opacity';
+  src.card.style.willChange = 'opacity';
+  // 2) фон и текст: текст уходит в первые 40%, фон сжимается в карточку и растворяется в конце
+  anims.push(dim.animate([{opacity:1}, {opacity:0}], {duration:D, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'}));
+  anims.push(bar.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(16px)'}], {duration:D * .4, easing:'ease-out', fill:'forwards'}));
+  [h2, ...rest].forEach(el => el && anims.push(el.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(8px)'}], {duration:D * .4, easing:'ease-out', fill:'forwards'})));
+  anims.push(shell.animate([
+    {transform:'none', opacity:1, easing:CLOSE_EASE},
+    {opacity:1, ...k(.5), easing:'ease-in-out'},
+    {transform:shellAt(sr, P), opacity:0}
+  ], {duration:D, fill:'forwards'}));
+  // 3) фото летит в карточку и остаётся непрозрачным до конца — без «бледного» двойного кадра
+  if (fp) anims.push(fp.c.animate([{transform:'none'}, {transform:picTo}], {duration:D, easing:CLOSE_EASE, fill:'forwards'}));
+  // 4) карточка в сетке проявляется под летящим фото: текст и фон карточки появляются плавно, фото совпадает пиксель в пиксель
+  anims.push(src.card.animate([{opacity:0}, {opacity:0, ...k(.32), easing:'ease-in-out'}, {opacity:1, ...k(.9)}, {opacity:1}], {duration:D, fill:'forwards'}));
+  safety = setTimeout(done, D + 300);       // страховка, если событие окончания не придёт
+  allDone(anims).then(done);
 }
 
 // навигационное меню из кнопки в правом верхнем углу

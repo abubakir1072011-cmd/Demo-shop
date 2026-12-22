@@ -256,6 +256,7 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
 #ov #dbox > .lbl{font:500 calc(12 * var(--u))/1.4 var(--co-font);color:var(--co-ink);margin:0 0 calc(8 * var(--u))!important;padding-left:calc(8 * var(--u))}
 #ov .afield input{height:calc(44 * var(--u));margin:0;border:0;border-radius:calc(22 * var(--u));background:var(--co-input);box-shadow:var(--co-sh-input);font:400 16px var(--co-font);color:var(--co-ink);padding:0 46px 0 calc(20 * var(--u))}
 #ov #dbox .zst{padding-left:calc(8 * var(--u));font-size:calc(11.5 * var(--u))}
+#ov #ptBack[hidden]{display:none}
 #ov #dbox .chip{background:var(--co-soft);font:500 calc(11 * var(--u)) var(--co-font)}
 #ov #dbox .arow{gap:calc(7 * var(--u))}
 #ov #dbox .arow .ghost{height:calc(43 * var(--u));padding:0 calc(6 * var(--u));border-radius:999px;background:var(--co-soft);color:var(--co-ink);font:500 calc(11 * var(--u))/1 var(--co-font);margin-bottom:calc(8 * var(--u))}
@@ -362,7 +363,7 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
   <div id="lines"></div>
   <form id="f" novalidate>
     <div class="opts" id="modes"><button type="button" data-mode="delivery" class="on">Доставка</button><button type="button" data-mode="pickup">С собой</button></div>
-    <div class="note" id="dnote">🚚 Примерное время доставки: 35–45 мин</div>
+    <div class="note" id="dnote">🚚 Примерное время доставки: от 35 мин</div>
     <div id="pbox" hidden>
       <div class="pkc">
         <div class="pk-t"><svg class="co-ico co-pin" viewBox="0 0 15 20" aria-hidden="true"><path d="M7.5 0A7.5 7.5 0 0 0 0 7.5C0 13.1 7.5 20 7.5 20S15 13.1 15 7.5A7.5 7.5 0 0 0 7.5 0Zm0 10.3a2.8 2.8 0 1 1 0-5.6 2.8 2.8 0 0 1 0 5.6Z"/></svg><span>DELI CATZ</span></div>
@@ -381,6 +382,7 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
       <div class="lbl" style="margin-bottom:4px">Адрес доставки</div>
       <div class="afield"><input type="text" id="addrIn" maxlength="200" autocomplete="street-address" placeholder="Улица, дом, квартира" aria-label="Адрес доставки"><button type="button" id="addrX" hidden aria-label="Очистить адрес">×</button></div>
       <p class="zst" id="zst" role="status"></p>
+      <div class="chips" id="ptBack" hidden><button type="button" class="chip">📍 Точка на карте верная — вернуть</button></div>
       <div class="chips" id="achips"></div>
       <div class="arow"><button type="button" class="ghost" id="geoBtn" aria-label="Определить местоположение">📍 Геолокация</button><button type="button" class="ghost" id="mapBtn">🗺 На карте</button></div>
       <label class="co-field co-field-comment"><span class="co-sec">Комментарий курьеру</span><input type="text" name="comment" maxlength="200" placeholder="Подъезд, этаж, домофон"></label>
@@ -536,6 +538,15 @@ function refresh(){
   $('count').textContent = count();
   $('barsum').textContent = money(total());
   $('bar').classList.toggle('show', count() > 0);
+  put('gb_cart', {t:Date.now(), cart, xcart});
+}
+// корзина переживает закрытие приложения (хранится 7 дней); берём только то, что есть в меню, цены — всегда текущие
+function cartRestore(){
+  const c = store('gb_cart', null), q = x => Number.isInteger(x) && x > 0 ? Math.min(20, x) : 0;
+  if (!c || !(Date.now() - c.t < 7 * 864e5)) return;
+  for (const id in c.cart || {}) if (find(id) && q(c.cart[id])) cart[id] = q(c.cart[id]);
+  xcart = (Array.isArray(c.xcart) ? c.xcart : []).filter(x => x && find(x.id) && q(x.qty) && Array.isArray(x.adds) && x.adds.length && x.adds.every(ad))
+    .map(x => ({id:find(x.id).id, adds:[...new Set(x.adds)], qty:q(x.qty)}));
 }
 function add(id, d, btn){
   const i = find(id);
@@ -584,7 +595,12 @@ function setMode(m){
   $('dbox').hidden = m !== 'delivery';
   $('pbox').hidden = m !== 'pickup';
   if (m === 'pickup') pickupDistance();
-  $('dnote').textContent = m === 'delivery' ? '🚚 Примерное время доставки: 35–45 мин' : '🛍 Будет готово через 15–20 мин';
+  dnote();
+}
+// время сверху совпадает со временем под адресом; пока точки нет — «от 35 мин»
+function dnote(){
+  $('dnote').textContent = mode !== 'delivery' ? '🛍 Будет готово через 15–20 мин'
+    : `🚚 Примерное время доставки: ${addr.zoneStatus === 'in' && addr.lat != null ? zoneEta(addr.lat, addr.lng).replace('≈', '') : 'от 35 мин'}`;
 }
 
 document.addEventListener('click', e => {
@@ -630,6 +646,12 @@ phoneIn.addEventListener('input', () => {
 // курсор не встаёт внутрь «+998 »
 phoneIn.addEventListener('click', () => { if (phoneIn.selectionStart === phoneIn.selectionEnd && phoneIn.selectionStart < 5) phoneIn.setSelectionRange(5, 5); });
 $('f').addEventListener('reset', () => { phoneNat = ''; });
+// имя и телефон из прошлого заказа (хранятся только на телефоне клиента)
+function meFill(){
+  const me = store('gb_me', null);
+  if (typeof me?.name === 'string') $('f').elements.name.value = me.name.slice(0, 60);
+  if (/^\d{9}$/.test(me?.phone)) { phoneNat = String(me.phone); phoneIn.value = phoneFmt(phoneNat); }
+}
 
 $('f').onsubmit = async e => {
   e.preventDefault();
@@ -668,8 +690,10 @@ $('f').onsubmit = async e => {
   // при повторе того же заказа после сбоя номер не меняется — дубль сразу виден в чате
   const body = lines.join('\n');
   const oid = retry && retry.body === body ? retry.oid : Math.random().toString(36).slice(2, 8).toUpperCase();
-  retry = {body, oid};
+  retry = {body, oid, t:Date.now()}; put('gb_retry', retry);   // если приложение закроют во время отправки, повтор уйдёт с тем же номером
   const text = body.replace('{OID}', oid);
+  // всё, что попадёт в историю, фиксируем сейчас: пока заказ отправляется, клиент может переключить способ или адрес
+  const sent = {items:lineItems(), total:total(), mode, addr: mode === 'delivery' ? {...addr, address: addr.address.trim()} : null};
 
   sending = true;
   $('send').disabled = true;
@@ -688,11 +712,12 @@ $('f').onsubmit = async e => {
       data = await res.json().catch(() => ({}));
     } finally { clearTimeout(to); }
     if (!res.ok || !data.ok) throw new Error(data.description || 'ошибка ' + res.status);
-    put('gb_last_sent', Date.now()); retry = null;
-    saveOrder(lineItems(), total(), mode, mode === 'delivery' ? {...addr, address: addr.address.trim()} : null);
+    put('gb_last_sent', Date.now()); retry = null; put('gb_retry', null);
+    saveOrder(sent.items, sent.total, sent.mode, sent.addr, oid);
+    put('gb_me', {name:f.name, phone:f.phone.replace(/\D/g, '').slice(3)});
     for (const id in cart) delete cart[id];
     xcart = [];
-    form.reset(); setAddr(null);
+    form.reset(); meFill(); setAddr(null);
     refresh();
     sheet($('ov'), false);
     $('done').classList.add('on');
@@ -743,10 +768,10 @@ function xadd(n, d){
   if (x.qty <= 0) xcart.splice(n, 1);
   haptic(); refresh();
 }
-function saveOrder(its, tot, md, a){
+function saveOrder(its, tot, md, a, oid){
   const n = (orders[0]?.n || 1000) + 1;
   // адрес в заказе: { address, lat, lng, zoneStatus, source }
-  orders = [{n, t:Date.now(), mode:md, items:its, total:tot, status:'active', ...(a ? {addr:a} : {})}, ...orders].slice(0, 50);
+  orders = [{n, oid, t:Date.now(), mode:md, items:its, total:tot, status:'active', ...(a ? {addr:a} : {})}, ...orders].slice(0, 50);
   put('gb_orders', orders);
   if (md === 'delivery' && a?.address) {
     addrs = [{address:a.address, lat:a.lat, lng:a.lng, source:a.source}, ...addrs.filter(x => x.address !== a.address)].slice(0, 5);
@@ -776,7 +801,7 @@ function renderOrders(){
   $('oseg').style.setProperty('--x', otab === 'active' ? '0%' : '100%');
   $('oseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.ot === otab));
   const list = orders.filter(o => (o.status === 'active') === (otab === 'active'));
-  $('olist').innerHTML = list.length ? list.map(o => `<article class="ord"><div class="oh"><b>Заказ №${o.n}</b><span class="st ${o.status}">${o.status === 'active' ? 'В обработке' : 'Выполнен'}</span></div><small>${fmtD(o.t)} · ${o.mode === 'delivery' ? 'Доставка' : 'С собой'}</small>${o.items.map(l => `<div class="ol"><span>${esc(l.name)} × ${l.qty}${l.adds.length ? `<small>+ ${esc(l.adds.join(', '))}</small>` : ''}</span><span>${money(l.sum)}</span></div>`).join('')}<div class="ot"><span>Итого</span><span>${money(o.total)}</span></div>${o.status === 'active' ? `<button class="ghost" data-done="${o.n}">Заказ получен</button>` : ''}</article>`).join('')
+  $('olist').innerHTML = list.length ? list.map(o => `<article class="ord"><div class="oh"><b>Заказ №${esc(o.oid || o.n)}</b><span class="st ${o.status}">${o.status === 'active' ? 'В обработке' : 'Выполнен'}</span></div><small>${fmtD(o.t)} · ${o.mode === 'delivery' ? 'Доставка' : 'С собой'}</small>${o.items.map(l => `<div class="ol"><span>${esc(l.name)} × ${l.qty}${l.adds.length ? `<small>+ ${esc(l.adds.join(', '))}</small>` : ''}</span><span>${money(l.sum)}</span></div>`).join('')}<div class="ot"><span>Итого</span><span>${money(o.total)}</span></div>${o.status === 'active' ? `<button class="ghost" data-done="${o.n}">Заказ получен</button>` : ''}</article>`).join('')
     : `<p class="empty">${otab === 'active' ? 'Активных заказов нет' : 'История пока пуста'}</p>`;
 }
 function renderProfile(){
@@ -957,19 +982,30 @@ const cleanZone = z => ['in', 'out'].includes(z?.status) ? z.status : 'unknown';
 
 // --- состояние адреса в заказе ---
 let addr = EMPTY_ADDR(), zoneSeq = 0;
+// выбранная точка и её исходный текст: если адрес переписали на другой, точка отвязывается, чтобы курьер не получил старое место
+let point = null, pointKeep = false;
+const pointLost = () => !!point && addr.lat == null && !!addr.address.trim();
 function renderAddr(){
   if (document.activeElement !== $('addrIn')) $('addrIn').value = addr.address;
   $('addrX').hidden = !addr.address;
   const z = $('zst');
   z.className = 'zst' + (addr.zoneStatus === 'in' ? ' in' : addr.zoneStatus === 'out' ? ' out' : '');
-  z.textContent = !addr.address ? '' : addr.zoneStatus === 'checking' ? 'Проверяем зону доставки…'
+  $('ptBack').hidden = !pointLost();
+  dnote();
+  z.textContent = !addr.address ? '' : pointLost() ? '⚠️ Адрес изменён — точка на карте убрана' : addr.zoneStatus === 'checking' ? 'Проверяем зону доставки…'
     : `${addr.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(addr.lat, addr.lng)}` : addr.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зона не проверена'} · ${SRC_TXT[addr.source]}`;
 }
 function setAddr(a){
   zoneSeq++;   // отменяем незавершённую проверку зоны для прежнего адреса
   addr = a ? {...EMPTY_ADDR(), ...a} : EMPTY_ADDR();
+  point = addr.lat != null ? {...addr} : null; pointKeep = false;
   renderAddr();
 }
+function pointOn(source){   // вернуть точку к текущему тексту адреса
+  addr = {...addr, lat:point.lat, lng:point.lng, zoneStatus:point.zoneStatus, source};
+  if (['in', 'out'].includes(addr.zoneStatus)) renderAddr(); else recheckZone();
+}
+$('ptBack').onclick = () => { if (!pointLost()) return; pointKeep = true; pointOn('manual'); haptic(); };
 async function recheckZone(){
   if (addr.lat == null) return;
   const my = ++zoneSeq, {lat, lng} = addr;
@@ -977,7 +1013,8 @@ async function recheckZone(){
   let st = 'unknown';
   try { st = cleanZone(await zoneFor(lat, lng)); } catch {}
   if (my !== zoneSeq) return;
-  addr.zoneStatus = st; renderAddr();
+  addr.zoneStatus = st; if (point) point.zoneStatus = st;
+  renderAddr();
 }
 function useSavedAddr(n){
   const a = addrs[n]; if (!a) return;
@@ -986,9 +1023,12 @@ function useSavedAddr(n){
 }
 $('addrIn').oninput = () => {
   const t = $('addrIn').value;
-  if (!t.trim()) { setAddr(null); $('addrIn').value = t; return; }
-  // ручная правка: координаты точки сохраняем (например, дописали квартиру), источник — manual
-  addr = {...addr, address:t.slice(0, 200), source:'manual'};
+  // дописали квартиру или подъезд — точка остаётся; переписали адрес — отвязываем её (можно вернуть кнопкой)
+  if (!t.trim()) pointKeep = false;
+  const was = point?.address.trim(), same = !!point && (pointKeep || (t.trim().startsWith(was) && !/^[\p{L}\p{N}]/u.test(t.trim().slice(was.length)))), source = same && t.trim() === was ? point.source : 'manual';
+  addr = {...addr, address:t.trim() ? t.slice(0, 200) : '', source};
+  if (same && t.trim()) { if (addr.lat == null) return pointOn(source); }
+  else if (addr.lat != null) { zoneSeq++; addr = {...addr, lat:null, lng:null, zoneStatus:'unknown'}; }
   renderAddr();
 };
 $('addrX').onclick = () => { setAddr(null); $('addrIn').value = ''; $('addrIn').focus(); haptic(); };
@@ -1472,6 +1512,9 @@ for (let n = 0; n < 28; n++) {
 sl.hidden = !snow;
 
 
+cartRestore();
+meFill();
+retry = store('gb_retry', null); if (!(Date.now() - retry?.t < 18e5)) retry = null;
 popular();
 grid();
 refresh();

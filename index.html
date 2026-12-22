@@ -387,7 +387,7 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
     <div class="lbl co-sec co-sec-pay">Способ оплаты</div>
     <div class="opts" id="pays"><button type="button" data-pay="Наличными" class="on"><span class="co-t">Наличными</span></button><button type="button" data-pay="Картой онлайн (Payme / Click — демо)"><span class="co-t"><span class="co-l">Картой онлайн</span> <span class="co-l">(Payme / Click —</span> <span class="co-l">демо)</span></span></button><button type="button" data-pay="Переводом на карту"><span class="co-t"><span class="co-l">Переводом</span> <span class="co-l">на карту</span></span></button></div>
     <label class="co-field co-field-name"><span class="co-sec co-sec-name">Имя</span><input type="text" name="name" maxlength="60" autocomplete="name" placeholder="Введите имя"></label>
-    <label class="co-field co-field-phone"><span class="co-sec co-sec-phone">Телефон</span><input type="tel" name="phone" maxlength="20" autocomplete="tel" placeholder="+998 90 123 45 67"></label>
+    <label class="co-field co-field-phone"><span class="co-sec co-sec-phone">Телефон</span><input type="tel" name="phone" maxlength="40" autocomplete="tel" value="+998 " placeholder="+998 90 123 45 67"></label>
     <p id="msg" role="status"></p>
     <button class="cta" id="send">Подтвердить заказ</button>
   </form>
@@ -606,6 +606,28 @@ $('ok').onclick = () => $('done').classList.remove('on');
 
 
 
+// Телефон: «+998 » всегда в начале, дальше ровно 9 цифр в виде 90 123 45 67
+const phoneIn = $('f').elements.phone;
+let phoneNat = '';
+const phoneDigits = v => {
+  let d = v.replace('+998', '').replace(/\D/g, '');
+  if (d.length >= 12 && d.startsWith('998')) d = d.slice(3); // вставили или автозаполнили номер вместе с кодом
+  return d.slice(0, 9);
+};
+const phoneFmt = d => '+998 ' + [d.slice(0,2), d.slice(2,5), d.slice(5,7), d.slice(7,9)].filter(Boolean).join(' ');
+phoneIn.addEventListener('input', () => {
+  const v = phoneIn.value, tail = v.slice(phoneIn.selectionEnd ?? v.length).replace(/\D/g, '').length;
+  // код стёрт частично — возвращаем номер, каким он был
+  if (!(v.startsWith('+') && !v.includes('+998'))) phoneNat = phoneDigits(v);
+  phoneIn.value = phoneFmt(phoneNat);
+  let pos = phoneIn.value.length;
+  for (let n = Math.min(tail, phoneNat.length); n > 0; pos--) if (/\d/.test(phoneIn.value[pos - 1])) n--;
+  phoneIn.setSelectionRange(pos, pos);
+});
+// курсор не встаёт внутрь «+998 »
+phoneIn.addEventListener('click', () => { if (phoneIn.selectionStart === phoneIn.selectionEnd && phoneIn.selectionStart < 5) phoneIn.setSelectionRange(5, 5); });
+$('f').addEventListener('reset', () => { phoneNat = ''; });
+
 $('f').onsubmit = async e => {
   e.preventDefault();
   if (sending || !count()) return;
@@ -614,8 +636,9 @@ $('f').onsubmit = async e => {
   const form = e.target;
   const f = Object.fromEntries([...new FormData(form)].map(([k,val]) => [k, String(val).trim()]));
   const needAddr = mode === 'delivery' && !addr.address.trim();
-  if (!f.name || f.phone.replace(/\D/g,'').length < 7 || needAddr) {
-    $('msg').textContent = needAddr ? 'Укажите адрес, выберите точку на карте или определите местоположение.' : 'Заполните имя и телефон (не меньше 7 цифр).';
+  const phoneOk = /^998\d{9}$/.test(f.phone.replace(/\D/g,''));
+  if (!f.name || !phoneOk || needAddr) {
+    $('msg').textContent = needAddr ? 'Укажите адрес, выберите точку на карте или определите местоположение.' : !f.name ? 'Введите имя.' : 'Введите номер телефона полностью: +998 и ещё 9 цифр.';
     return;
   }
   if (mode === 'delivery' && addr.zoneStatus === 'out') { $('msg').textContent = 'Адрес вне зоны доставки (за пределами Ташкента). Доступен самовывоз — «С собой», или уточните доставку у оператора.'; return; }

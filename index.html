@@ -658,7 +658,7 @@ $('f').onsubmit = async e => {
   if (mode === 'delivery') {
     lines.push(`📍 Адрес: ${esc(addr.address.trim())}`);
     if (f.comment) lines.push(`💬 Комментарий: ${esc(f.comment)}`);
-    if (addr.lat != null) lines.push(`🗺 Карта: https://maps.google.com/?q=${addr.lat.toFixed(6)},${addr.lng.toFixed(6)}`);
+    if (addr.lat != null) lines.push(`🗺 Карта: https://yandex.uz/maps/?pt=${addr.lng.toFixed(6)},${addr.lat.toFixed(6)}&amp;z=17&amp;l=map`);
     lines.push(`🧭 Зона: ${ZONE_TXT[addr.zoneStatus]}${addr.zoneStatus === 'in' && addr.lat != null ? ` (${zoneEta(addr.lat, addr.lng)})` : ''} · ${SRC_TXT[addr.source]}`);
   }
   lines.push(`💳 Оплата: ${esc(pay)}`, '', '🧾 <b>Блюда:</b>',
@@ -916,16 +916,7 @@ function zoneEta(lat, lng){
   return km <= 6 ? '≈35–45 мин' : km <= 12 ? '≈45–60 мин' : '≈60–75 мин';
 }
 const OUT_TXT = 'Вне зоны доставки — доступен самовывоз или уточнение у оператора';
-const MOCK_PLACES = [
-  {address:'Тест: сквер Амира Темура', lat:41.3111, lng:69.2797},
-  {address:'Тест: базар Чорсу', lat:41.3264, lng:69.2367},
-  {address:'Тест: Ташкентская телебашня', lat:41.3455, lng:69.2853},
-  {address:'Тест: Tashkent City Park', lat:41.3160, lng:69.2480},
-  {address:'Тест: Magic City', lat:41.3027, lng:69.2470},
-  {address:'Тест: Юнусабад, 4-й квартал', lat:41.3640, lng:69.2870},
-  {address:'Тест: Сергели', lat:41.2240, lng:69.2200},
-  {address:'Тест: Чирчик (вне зоны)', lat:41.4689, lng:69.5822}
-];
+const MOCK_PLACES = [];   // тестовые адреса убраны: в заказ идут только реальные точки
 const ZONE_TXT = {in:'в зоне доставки', out:'вне зоны доставки', unknown:'не проверена', checking:'проверяется'};
 const SRC_TXT = {gps:'по GPS', pin:'точка на карте', search:'из поиска', manual:'введён вручную'};
 const EMPTY_ADDR = () => ({address:'', lat:null, lng:null, zoneStatus:'unknown', source:'manual'});
@@ -1079,9 +1070,14 @@ addEventListener('resize', () => { if ($('mp').classList.contains('on')) fixSize
 try { tg?.onEvent?.('viewportChanged', () => { if ($('mp').classList.contains('on')) fixSize(); }); } catch {}
 function mapTo(lat, lng, z = 17){ if (!map) return; prog = true; try { map.setView([lat, lng], Math.max(z, map.getZoom() || 0), {animate:false}); } finally { prog = false; } }
 function initMap(c){
-  map = L.map('lmap', {zoomControl:false, attributionControl:true, tap:true});
+  // доставка только по Ташкенту: карту нельзя увести за город (запас по краям — чтобы пин доставал до окраин)
+  const rings = TASHKENT_POLY.map(rg => rg.map(([x, y]) => [y, x])), city = L.latLngBounds(rings.flat());
+  map = L.map('lmap', {zoomControl:false, attributionControl:true, tap:true, maxBounds:city.pad(.12), maxBoundsViscosity:1, bounceAtZoomLimits:false});
   map.attributionControl.setPrefix(false);
+  map.setMinZoom(Math.min(12, Math.max(10, map.getBoundsZoom(city) || 10)));
   prog = true; map.setView([c.lat, c.lng], 16, {animate:false}); prog = false;
+  // граница города: линия, всё за ней затемнено
+  L.polygon([[[-85,-180],[-85,180],[85,180],[85,-180]], ...rings], {renderer:L.svg({padding:1}), interactive:false, color:'#6E7B68', weight:2.5, fillColor:'#1F1D19', fillOpacity:.38, attribution:'границы: geoBoundaries'}).addTo(map);
   useTiles(0);
   requestAnimationFrame(fixSize);
   map.on('movestart', () => $('mpPin').classList.add('up'));
@@ -1177,6 +1173,9 @@ function gpsLocate(){
     gpsTok++; gpsDone();
     const {latitude:lat, longitude:lng, accuracy} = p.coords;
     if (userMoved) { toast('Вы уже выбрали точку вручную — оставили её', 2500); return; }
+    if (localZone(lat, lng).status === 'out') {   // клиент за городом: карту не уводим, точку выбирает сам
+      gpsErr = 'Вы сейчас за пределами Ташкента. Доставляем только по городу — выберите точку на карте'; renderPick(); toast(gpsErr, 4000); return;
+    }
     mapTo(lat, lng, 17);
     resolvePoint(lat, lng, 'gps');
     if (accuracy > 150) toast(`Точность ~${Math.round(accuracy)} м — проверьте пин`, 3000);

@@ -1091,14 +1091,14 @@ function loadLeaflet(){
 // Пары «цвет OpenStreetMap → цвет DELI CATZ»; промежуточные оттенки подбираются плавно
 const TONE = ['F2EFE9F7F4ED','E0DFDFF5F2EB','D9D0C9E3DBCE','C4B8ABD9D0C2','FFD6D1F8EFE4','F2DAD9F6EFE6','EBDBE8F2EDE6','FFFFE5FBF4E1','C8FACCD5EACB','CDEBB0DCECCC','ADD19ECDE2BC',
   'DFFCE2E2F0D9','AAE0CBCFE8DB','88E0BEC0E2D0','AAD3DFB4DCEE','FCD6A4FFE3B3','F9B29CFFD7A1','E892A2FFCB8E','F7FABFFFF3D2','FFFFFFFFFFFF','BBBBBBDAD3C7','A06B00DDB06A','C84E2FE0A264','707D05DCC78A',
-  'FA8072E3DACB','EDB0A8ECE4D8','F6B8AEF0E7DB','8080FFC5D3E6','0000FF9DB4D6','AC39AC8576A6','734A08A9794F','0092DA4F93BD','BF0000C65B5B','C7C7B4DDD6CA','000000232019','6666665D574D','999999A39B8D']
+  'DF8080D68A84','D04040BE5654','8080FFC5D3E6','0000FF9DB4D6','AC39AC8576A6','734A08A9794F','0092DA4F93BD','BF0000B23C3C','C7C7B4DDD6CA','000000232019','6666665D574D','999999A39B8D']
   .map(s => [0,2,4,6,8,10].map(i => parseInt(s.substr(i, 2), 16)));
-const toneD = new Int16Array(32768 * 3), toneOk = new Uint8Array(32768);   // поправки цвета; считаются по мере надобности
+const toneD = new Int16Array(262144 * 3), toneOk = new Uint8Array(262144);   // поправки цвета; считаются по мере надобности
 function toneCell(i){
-  let c = [i >> 10, i >> 5 & 31, i & 31].map(v => v * 255 / 31); const src = c, base = [245,242,235];
-  const [r, g, b] = c, s = x => (x = Math.max(0, Math.min(1, x))) * x * (3 - 2 * x), hue = (g - b) / (r - g || 1);
+  let c = [i >> 12, i >> 6 & 63, i & 63].map(v => v * 255 / 63); const src = c, base = [245,242,235];
+  const [r, g, b] = c, s = x => (x = Math.max(0, Math.min(1, x))) * x * (3 - 2 * x), red = r - g, hue = (g - b) / (red || 1);
   const soft = (to, k, a) => c = c.map((v, j) => v + (base[j] + (to[j] - base[j]) * Math.min(1, k) - v) * a);
-  if (r > 185 && r > g && r - g < 150) soft([228,220,206], (r - g) / 110, s((r - g - 12) / 22) * s((.28 - hue) / .1) * s((hue + .2) / .06) * s((r - 185) / 20));   // розовые пунктиры дорожек → бежевые
+  if (r > 185 && red > 0 && red < 150) soft([228,220,206], red / 110, s((red - 12) / 22) * s((.28 - hue) / .1) * s((hue + .2) / .06) * s((r - 185) / 20) * Math.max(s((80 - red) / 15), s((r - 232 - (red - 75) * .1) / 6)));   // розовые пунктиры дорожек → бежевые; красные подписи больниц не трогаем
   else if (b > r && b > g) soft([176,193,216], (b - r) / 200, s((Math.min(b - r, b - g) - 20) / 30) * s((40 - Math.abs(r - g)) / 20));   // синие пунктиры → голубые
   let w = 1e-4; const d = [0,0,0];
   for (const a of TONE) {
@@ -1110,7 +1110,7 @@ function toneCell(i){
 }
 function toneTile(p){   // p — Uint8ClampedArray: выход за 0…255 обрезается сам
   for (let i = 0; i < p.length; i += 4) {
-    const k = (p[i] * 31 + 127) / 255 << 10 | (p[i+1] * 31 + 127) / 255 << 5 | (p[i+2] * 31 + 127) / 255;
+    const k = (p[i] * 63 + 127) / 255 << 12 | (p[i+1] * 63 + 127) / 255 << 6 | (p[i+2] * 63 + 127) / 255;
     if (!toneOk[k]) toneCell(k);
     p[i] += toneD[k*3]; p[i+1] += toneD[k*3+1]; p[i+2] += toneD[k*3+2];
   }

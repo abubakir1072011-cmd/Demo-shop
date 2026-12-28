@@ -1087,10 +1087,63 @@ function loadLeaflet(){
   ]).catch(e => { leafletP = null; throw e; });
 }
 
+// Современные цвета карты: каждая картинка перекрашивается один раз при загрузке (места и улицы остаются прежними).
+// Пары «цвет OpenStreetMap → цвет DELI CATZ»; промежуточные оттенки подбираются плавно
+const TONE = ['F2EFE9F7F4ED','E0DFDFF5F2EB','D9D0C9E3DBCE','C4B8ABD9D0C2','FFD6D1F8EFE4','F2DAD9F6EFE6','EBDBE8F2EDE6','FFFFE5FBF4E1','C8FACCD5EACB','CDEBB0DCECCC','ADD19ECDE2BC',
+  'DFFCE2E2F0D9','AAE0CBCFE8DB','88E0BEC0E2D0','AAD3DFB4DCEE','FCD6A4FFE3B3','F9B29CFFD7A1','E892A2FFCB8E','F7FABFFFF3D2','FFFFFFFFFFFF','BBBBBBDAD3C7','A06B00DDB06A','C84E2FE0A264','707D05DCC78A',
+  'FA8072E3DACB','EDB0A8ECE4D8','F6B8AEF0E7DB','8080FFC5D3E6','0000FF9DB4D6','AC39AC8576A6','734A08A9794F','0092DA4F93BD','BF0000C65B5B','C7C7B4DDD6CA','000000232019','6666665D574D','999999A39B8D']
+  .map(s => [0,2,4,6,8,10].map(i => parseInt(s.substr(i, 2), 16)));
+const toneD = new Int16Array(32768 * 3), toneOk = new Uint8Array(32768);   // поправки цвета; считаются по мере надобности
+function toneCell(i){
+  let c = [i >> 10, i >> 5 & 31, i & 31].map(v => v * 255 / 31); const src = c, base = [245,242,235];
+  const [r, g, b] = c, s = x => (x = Math.max(0, Math.min(1, x))) * x * (3 - 2 * x), hue = (g - b) / (r - g || 1);
+  const soft = (to, k, a) => c = c.map((v, j) => v + (base[j] + (to[j] - base[j]) * Math.min(1, k) - v) * a);
+  if (r > 185 && r > g && r - g < 150) soft([228,220,206], (r - g) / 110, s((r - g - 12) / 22) * s((.28 - hue) / .1) * s((hue + .2) / .06) * s((r - 185) / 20));   // розовые пунктиры дорожек → бежевые
+  else if (b > r && b > g) soft([176,193,216], (b - r) / 200, s((Math.min(b - r, b - g) - 20) / 30) * s((40 - Math.abs(r - g)) / 20));   // синие пунктиры → голубые
+  let w = 1e-4; const d = [0,0,0];
+  for (const a of TONE) {
+    const k = 900 / ((c[0]-a[0])**2 + (c[1]-a[1])**2 + (c[2]-a[2])**2 + 30) ** 2;
+    w += k; for (let j = 0; j < 3; j++) d[j] += k * (a[j+3] - a[j]);
+  }
+  for (let j = 0; j < 3; j++) toneD[i*3+j] = Math.round(c[j] + d[j] / w - src[j]);
+  toneOk[i] = 1;
+}
+function toneTile(p){   // p — Uint8ClampedArray: выход за 0…255 обрезается сам
+  for (let i = 0; i < p.length; i += 4) {
+    const k = (p[i] * 31 + 127) / 255 << 10 | (p[i+1] * 31 + 127) / 255 << 5 | (p[i+2] * 31 + 127) / 255;
+    if (!toneOk[k]) toneCell(k);
+    p[i] += toneD[k*3]; p[i+1] += toneD[k*3+1]; p[i+2] += toneD[k*3+2];
+  }
+}
+function toneLayer(url, o){
+  const layer = L.tileLayer(url, o);
+  layer.createTile = function(coords, done){
+    const c = document.createElement('canvas'), im = c._im = new Image(); c.width = c.height = 256;
+    im.crossOrigin = 'anonymous';   // без этого браузер не даст читать цвета
+    im.onload = () => {
+      try {
+        const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(im, 0, 0, 256, 256);
+        try { const d = g.getImageData(0, 0, 256, 256); toneTile(d.data); g.putImageData(d, 0, 0); } catch {}   // не вышло — остаются обычные цвета
+        done(null, c);
+      } catch (e) { done(e, c); }
+    };
+    const url = this.getTileUrl(coords); let tries = 0;
+    im.onerror = () => setTimeout(() => {   // один квадрат не загрузился, а сервер работает — пробуем ещё, чтобы не было дыр
+      if (!im.onload) return;
+      if (tileOk && tries++ < 3) im.src = url + '?r=' + tries; else done(new Error('tile'), c);
+    }, 700 * (tries + 1));
+    im.src = url;
+    return c;
+  };
+  layer._abortLoading = () => {};   // стандартная отмена рассчитана на <img>; лишние загрузки гасим сами
+  layer.on('tileunload', e => { const im = e.tile._im; if (im) { im.onload = im.onerror = null; if (!im.complete) im.src = ''; e.tile._im = null; } });
+  return layer;
+}
+
 // Тайлы: основной сервер и бесплатные запасные; переключение по ошибкам или таймауту
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const TILES = [
-  {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19, attribution:OSM_ATTR}},
+  {tone:true, url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19, attribution:OSM_ATTR}},
   {url:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', o:{maxZoom:20, subdomains:'abcd', attribution:OSM_ATTR + ' &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}},
   {url:'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', o:{maxZoom:19, subdomains:'abc', attribution:OSM_ATTR + ', тайлы OSM France'}}
 ];
@@ -1104,7 +1157,7 @@ function useTiles(i){
   tileOk = false; tileErr = 0;
   if (i >= TILES.length) { mapStatus(navigator.onLine === false ? 'Нет интернета — карта не загрузилась' : 'Карта не загрузилась. Определите местоположение или впишите адрес в корзине', true); return; }
   mapStatus(i ? 'Пробуем другой сервер карты…' : 'Загружаем карту…');
-  const t = TILES[i], layer = tileLayer = L.tileLayer(t.url, {...t.o, keepBuffer:2});
+  const t = TILES[i], layer = tileLayer = (t.tone ? toneLayer : L.tileLayer)(t.url, {...t.o, keepBuffer:2});
   layer.on('tileload', () => {
     if (layer !== tileLayer) return;
     tileErr = 0;

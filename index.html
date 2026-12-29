@@ -169,7 +169,7 @@ input[type=text],input[type=tel],input[type=number]{display:block;width:100%;mar
 .ghost .spin,.mp-bot .spin{display:inline-block;vertical-align:-3px;margin-right:6px;border-color:#1F1D1933;border-top-color:var(--ink)}
 .mp{position:fixed;inset:0;z-index:74;display:flex;flex-direction:column;background:var(--paper);opacity:0;visibility:hidden;transform:translateY(24px);transition:opacity .3s,transform .4s cubic-bezier(.32,.72,0,1),visibility 0s .4s}
 .mp.on{opacity:1;visibility:visible;transform:none;transition:opacity .3s,transform .4s cubic-bezier(.32,.72,0,1)}
-.mp-map{position:relative;flex:1 1 auto;min-height:260px;background:#F0F2EF;overflow:hidden}
+.mp-map{position:relative;flex:1 1 auto;min-height:260px;background:#F1F3F0;overflow:hidden}
 #lmap{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .mp-off .ghost{width:auto;margin:14px auto 0;padding:10px 22px;display:block}
 .mp-st{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:9px 14px;border-radius:16px;background:rgba(31,29,25,.84);color:#F7F4EC;font-size:13px;line-height:1.3;box-shadow:0 6px 16px rgba(31,29,25,.25)}
@@ -206,7 +206,7 @@ input[type=text],input[type=tel],input[type=number]{display:block;width:100%;mar
 .mp-bot .ghost{margin-bottom:8px}
 #toast.on{max-width:calc(100vw - 32px);white-space:normal;text-align:center;border-radius:18px;width:max-content}
 body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
-#lmap.leaflet-container{font:inherit;background:#F0F2EF}.leaflet-control-attribution{font-size:clamp(8.5px,2.45vw,10px);white-space:nowrap;margin-bottom:12px!important}
+#lmap.leaflet-container{font:inherit;background:#F1F3F0}.leaflet-control-attribution{font-size:clamp(8.5px,2.45vw,10px);white-space:nowrap;margin-bottom:12px!important}
 #toast{position:fixed;left:50%;bottom:calc(var(--bot) + 170px);z-index:95;transform:translate(-50%,10px);background:var(--ink);color:var(--card);padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s;white-space:nowrap}#toast.on{opacity:1;transform:translate(-50%,0)}
 @keyframes in{from{opacity:0;transform:translateY(16px) scale(.96)}}
 .grid2>.card{height:100%}
@@ -1091,13 +1091,13 @@ function loadLeaflet(){
 
 // Современные цвета карты: каждая картинка перекрашивается один раз при загрузке (места и улицы остаются прежними).
 // Пары «цвет OpenStreetMap → цвет DELI CATZ»; промежуточные оттенки подбираются плавно
-const TONE = ['F2EFE9F5F6F4','E0DFDFEFF1EE','DDDDDDEFF1EE','D0D0D0EDEFEC','D9D0C9E1E3DF','C4B8ABD3D6D1','FFD6D1F6EFEA','F2DAD9F3EEEB','EBDBE8EFEDF0','FFFFE5FAF7E8','C8FACCCBEFC0','CDEBB0D6F1C6','ADD19EBFE5AF',
+const TONE = ['F2EFE9F5F6F4','E0DFDFF1F3F0','DDDDDDF1F3F0','D0D0D0EEF0ED','D9D0C9E6E8E5','C4B8ABDADDD9','FFD6D1F6EFEA','F2DAD9F3EEEB','EBDBE8EFEDF0','FFFFE5FAF7E8','C8FACCCBEFC0','CDEBB0D6F1C6','ADD19EBFE5AF',
   'DFFCE2DFF5D6','AAE0CBC0E9D8','88E0BEAEE4CF','AAD3DFA3D7F4','FCD6A4FFE59B','F9B29CFFD87E','E892A2FFC96A','F7FABFFFF5CB','FFFFFFFFFFFF','BBBBBBD4D7D3','A06B00EDCB6B','C84E2FF2B54C','707D05EBDD96',
   'DF8080E08A86','D04040CF4F50','8080FFC9DAEF','0000FFA3BEE4','AC39AC8E6FC0','734A08B07A3C','7981B04C63B8','BCC0D7A5B0DA','8461C47350C0','0092DA2F8FD0','BF0000C93A3E','C7C7B4E0E2DB','0000001C2127','666666535A61','9999999BA1A6']
   .map(s => [0,2,4,6,8,10].map(i => parseInt(s.substr(i, 2), 16)));
 const toneD = new Int16Array(262144 * 3), toneOk = new Uint8Array(262144);   // поправки цвета; считаются по мере надобности
 function toneCell(i){
-  let c = [i >> 12, i >> 6 & 63, i & 63].map(v => v * 255 / 63); const src = c, base = [240,242,239];
+  let c = [i >> 12, i >> 6 & 63, i & 63].map(v => v * 255 / 63); const src = c, base = [242,244,241];
   const [r, g, b] = c, s = x => (x = Math.max(0, Math.min(1, x))) * x * (3 - 2 * x), red = r - g, hue = (g - b) / (red || 1);
   const soft = (to, k, a) => c = c.map((v, j) => v + (base[j] + (to[j] - base[j]) * Math.min(1, k) - v) * a);
   if (r > 185 && red > 0 && red < 150) soft([226,227,222], red / 110, s((red - 12) / 22) * s((.28 - hue) / .1) * s((hue + .2) / .06) * s((r - 185) / 20) * Math.max(s((80 - red) / 15), s((r - 232 - (red - 75) * .1) / 6)));   // розовые пунктиры дорожек → бежевые; красные подписи больниц не трогаем
@@ -1118,13 +1118,13 @@ function toneTile(p){   // p — Uint8ClampedArray: выход за 0…255 об
   }
 }
 const sharpL = new Float32Array(65536);
-function sharpTile(p){   // чуть резче надписи и края улиц: на iPhone картинка карты растягивается и мутнеет
+function sharpTile(p){   // чуть резче надписи: на iPhone картинка карты растягивается и мутнеет
   const L = sharpL, n = 256;
   for (let i = 0; i < 65536; i++) L[i] = .3 * p[i*4] + .59 * p[i*4+1] + .11 * p[i*4+2];
   for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
     const i = y * n + x, d = L[i] - (L[i-1] + L[i+1] + L[i-n] + L[i+n]) * .15 - (L[i-n-1] + L[i-n+1] + L[i+n-1] + L[i+n+1]) * .1;
-    if (d < 5 && d > -5) continue;   // ровный фон не трогаем
-    p[i*4] += d * .7; p[i*4+1] += d * .7; p[i*4+2] += d * .7;
+    if (d > -7 || L[i] > 200) continue;   // только тёмное на светлом, то есть буквы и значки; фон, дома и дороги не трогаем
+    p[i*4] += d * .8; p[i*4+1] += d * .8; p[i*4+2] += d * .8;
   }
 }
 function toneLayer(url, o){

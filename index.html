@@ -1136,7 +1136,7 @@ function toneLayer(url, o){
     return c;
   };
   layer._abortLoading = () => {};   // стандартная отмена рассчитана на <img>; лишние загрузки гасим сами
-  layer.on('tileunload', e => { const im = e.tile._im; if (im) { im.onload = im.onerror = null; if (!im.complete) im.src = ''; e.tile._im = null; } });
+  layer.on('tileunload', e => { const im = e.tile._im; if (im) { im.onload = im.onerror = null; if (!im.complete) im.src = ''; e.tile._im = null; e.tile.width = e.tile.height = 0; } });   // 0 — сразу отдаём память (важно для iPhone)
   return layer;
 }
 

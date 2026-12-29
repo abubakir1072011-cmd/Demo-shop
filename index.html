@@ -1208,7 +1208,7 @@ function renderPick(){
   const z = $('mpZone');
   z.className = 'zst' + (pick.zoneStatus === 'in' ? ' in' : pick.zoneStatus === 'out' ? ' out' : '');
   if (!pick.address && !busy && gpsErr) { z.className = 'zst out'; z.textContent = '📍 ' + gpsErr; }
-  else z.textContent = !pick.address && !busy ? '' : busy ? 'Проверяем зону доставки…'
+  else z.textContent = !pick.address && !busy ? (gpsBusy ? '📍 Разрешите геолокацию — карта сама найдёт вас' : '') : busy ? 'Проверяем зону доставки…'
     : pick.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(pick.lat, pick.lng)}` : pick.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зону проверить не удалось — уточним по телефону';
   $('mpPin').classList.toggle('busy', busy);
   const eta = $('mpEta'), out = pick.zoneStatus === 'out';
@@ -1245,7 +1245,7 @@ async function mpOpen(withGps){
   $('mpQ').value = ''; $('mpQc').hidden = true; sugHide();
   $('mp').classList.add('on'); document.body.classList.add('mp-open'); syncBack();
   renderPick();
-  if (withGps) gpsLocate();
+  if (withGps || pick.lat == null) gpsLocate(!withGps);   // точки ещё нет — сразу просим разрешение на геолокацию
   ensureMap(true);
 }
 async function ensureMap(recenter){
@@ -1278,22 +1278,48 @@ $('mpOk').onclick = () => {
 // --- GPS ---
 const GPS_BTN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M15.2.8 9.9 15.2 7.4 8.6.8 6.1z"/></svg>Моё местоположение';
 function gpsDone(){ gpsBusy = false; $('mpGps').disabled = false; $('mpGps').innerHTML = GPS_BTN; }
-function gpsLocate(){
+// Telegram (Bot API 8.0+) спрашивает разрешение сам и помнит ответ; в браузере и старых версиях — обычный запрос
+const LM = v('8.0') && tg.LocationManager?.getLocation ? tg.LocationManager : null;
+let lmP = null, gpsKnown = false;
+function lmInit(){
+  return lmP = lmP || new Promise(done => {
+    if (!LM) return done(false);
+    if (LM.isInited) return done(true);
+    setTimeout(() => done(!!LM.isInited), 2000);   // не ответил — берём обычный запрос
+    try { LM.init(() => done(true)); } catch { done(false); }
+  });
+}
+function webPos(ok, err){
+  if (!navigator.geolocation) return err({code:2});
+  navigator.geolocation.getCurrentPosition(ok, err, {enableHighAccuracy:true, timeout:9000, maximumAge:30000});
+}
+async function getPos(ok, err){
+  if (await lmInit() && LM.isLocationAvailable) {
+    try {
+      LM.getLocation(d => d ? ok({coords:{latitude:d.latitude, longitude:d.longitude, accuracy:d.horizontal_accuracy || 0}})
+        : LM.isAccessGranted ? webPos(ok, err) : err({code:1}));
+      return;
+    } catch {}
+  }
+  webPos(ok, err);
+}
+const gpsDenied = () => !!LM?.isInited && LM.isLocationAvailable && LM.isAccessRequested && !LM.isAccessGranted;
+function gpsLocate(auto){   // auto — карта открылась сама по себе: без всплывающих сообщений, подсказка внизу
   if (gpsBusy) return;
-  if (!navigator.geolocation) { toast('Геолокация недоступна — выберите точку на карте', 3500); return; }
+  if (!LM && !navigator.geolocation) { if (!auto) toast('Геолокация недоступна — выберите точку на карте', 3500); return; }
   const tok = ++gpsTok;
   gpsBusy = true; userMoved = false; gpsErr = '';
-  $('mpGps').disabled = true; $('mpGps').innerHTML = '<i class="spin"></i>Определяем…';
-  const fail = m => { if (tok !== gpsTok) return; gpsTok++; gpsDone(); gpsErr = m; renderPick(); toast(m, 4000); };   // координаты не подставляем — остаётся ручной выбор пина
-  const guard = setTimeout(() => fail('Не удалось определить местоположение — выберите точку на карте'), 11000);   // некоторые WebView не вызывают колбэк
-  navigator.geolocation.getCurrentPosition(p => {
-    clearTimeout(guard);
+  $('mpGps').disabled = true; $('mpGps').innerHTML = '<i class="spin"></i>Определяем…'; renderPick();
+  const fail = m => { if (tok !== gpsTok) return; gpsTok++; gpsDone(); gpsErr = m; renderPick(); if (!auto) toast(m, 4000); };   // координаты не подставляем — остаётся ручной выбор пина
+  const guard = setTimeout(() => fail('Не удалось определить местоположение — выберите точку на карте'), gpsKnown || LM?.isAccessGranted ? 11000 : 45000);   // некоторые WebView не вызывают колбэк; в первый раз даём время ответить на запрос
+  getPos(p => {
+    clearTimeout(guard); gpsKnown = true;
     if (tok !== gpsTok) return;
     gpsTok++; gpsDone();
     const {latitude:lat, longitude:lng, accuracy} = p.coords;
-    if (userMoved) { toast('Вы уже выбрали точку вручную — оставили её', 2500); return; }
+    if (userMoved) { if (!auto) toast('Вы уже выбрали точку вручную — оставили её', 2500); return; }
     if (localZone(lat, lng).status === 'out') {   // клиент за городом: карту не уводим, точку выбирает сам
-      gpsErr = 'Вы сейчас за пределами Ташкента. Доставляем только по городу — выберите точку на карте'; renderPick(); toast(gpsErr, 4000); return;
+      gpsErr = 'Вы сейчас за пределами Ташкента. Доставляем только по городу — выберите точку на карте'; renderPick(); if (!auto) toast(gpsErr, 4000); return;
     }
     mapTo(lat, lng, 17);
     resolvePoint(lat, lng, 'gps');
@@ -1303,10 +1329,16 @@ function gpsLocate(){
     fail(err?.code === 1 ? 'Доступ к геолокации запрещён — разрешите его или выберите точку на карте'
        : err?.code === 3 ? 'Местоположение определяется слишком долго — выберите точку на карте'
        : 'Не удалось определить местоположение — выберите точку на карте');
-  }, {enableHighAccuracy:true, timeout:9000, maximumAge:30000});
+  });
 }
 gpsDone();
-$('mpGps').onclick = () => { haptic(); gpsLocate(); };
+$('mpGps').onclick = () => {
+  haptic();
+  if (gpsDenied()) {   // раньше отказали: Telegram второй раз не спросит — открываем его настройки
+    try { LM.openSettings(); toast('Включите геолокацию и нажмите «Моё местоположение» ещё раз', 4500); return; } catch {}
+  }
+  gpsLocate();
+};
 
 // --- поиск адреса с подсказками ---
 function sugHide(){ $('mpSug').hidden = true; $('mpSug').innerHTML = ''; }

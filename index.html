@@ -42,6 +42,7 @@ section{padding:22px 20px}
 #tabs button.on{background:var(--ink);color:var(--card)}
 .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
 .card{position:relative;display:flex;flex-direction:column;background:var(--card);border-radius:22px;padding:8px 8px 12px;box-shadow:0 10px 26px rgba(45,38,28,.09),0 2px 6px rgba(45,38,28,.05);animation:in .5s var(--ease) backwards;animation-delay:calc(var(--i)*60ms)}
+@media(max-width:359px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid2>.card h3,.grid2>.card .dsc{overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}}   /* узкие экраны: длинные слова не распирают карточку */
 .card.oos{opacity:.6}
 .badge-oos{position:absolute;top:14px;left:14px;z-index:2;background:var(--ink);color:var(--card);font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px}
 .card h3{padding:0 4px;min-height:34px}
@@ -701,7 +702,7 @@ $('f').onsubmit = async e => {
     lines.push(`📍 Адрес: ${esc(addr.address.trim())}`);
     if (f.comment) lines.push(`💬 Комментарий: ${esc(f.comment)}`);
     if (addr.lat != null) lines.push(`🗺 Карта: https://yandex.uz/maps/?pt=${addr.lng.toFixed(6)},${addr.lat.toFixed(6)}&amp;z=17&amp;l=map`);
-    lines.push(`🧭 Зона: ${ZONE_TXT[addr.zoneStatus]}${addr.zoneStatus === 'in' && addr.lat != null ? ` (${zoneEta(addr.lat, addr.lng)})` : ''} · ${SRC_TXT[addr.source]}`);
+    lines.push(`🧭 Зона: ${ZONE_TXT[addr.zoneStatus]}${addr.zoneStatus === 'in' && addr.lat != null ? ` (${zoneEta(addr.lat, addr.lng)})` : ''} · ${srcTxt(addr)}`);
   }
   lines.push(`💳 Оплата: ${esc(pay)}`, '', '🧾 <b>Блюда:</b>',
     ...lineItems().flatMap(l => [`• ${esc(l.name)} × ${l.qty} = ${money(l.sum)}`, ...(l.adds.length ? [`   + ${esc(l.adds.join(', '))}`] : [])]),
@@ -964,6 +965,7 @@ const OUT_TXT = 'Вне зоны доставки — доступен само�
 const MOCK_PLACES = [];   // тестовые адреса убраны: в заказ идут только реальные точки
 const ZONE_TXT = {in:'в зоне доставки', out:'вне зоны доставки', unknown:'не проверена', checking:'проверяется'};
 const SRC_TXT = {gps:'по GPS', pin:'точка на карте', search:'из поиска', manual:'введён вручную'};
+const srcTxt = a => a.source === 'manual' && a.lat != null ? 'точка на карте, адрес дополнен' : SRC_TXT[a.source];   // дописали квартиру — точка осталась
 const EMPTY_ADDR = () => ({address:'', lat:null, lng:null, zoneStatus:'unknown', source:'manual'});
 const okNum = (x, lim) => typeof x === 'number' && isFinite(x) && Math.abs(x) <= lim;
 const kmTo = (a, b) => { const R = 6371, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r; const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
@@ -1012,7 +1014,7 @@ function renderAddr(){
   $('ptBack').hidden = !pointLost();
   dnote();
   z.textContent = !addr.address ? '' : pointLost() ? '⚠️ Адрес изменён — точка на карте убрана' : addr.zoneStatus === 'checking' ? 'Проверяем зону доставки…'
-    : `${addr.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(addr.lat, addr.lng)}` : addr.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зона не проверена'} · ${SRC_TXT[addr.source]}`;
+    : `${addr.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(addr.lat, addr.lng)}` : addr.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зона не проверена'} · ${srcTxt(addr)}`;
 }
 function setAddr(a){
   zoneSeq++;   // отменяем незавершённую проверку зоны для прежнего адреса

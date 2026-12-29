@@ -42,6 +42,7 @@ section{padding:22px 20px}
 #tabs button.on{background:var(--ink);color:var(--card)}
 .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
 .card{position:relative;display:flex;flex-direction:column;background:var(--card);border-radius:22px;padding:8px 8px 12px;box-shadow:0 10px 26px rgba(45,38,28,.09),0 2px 6px rgba(45,38,28,.05);animation:in .5s var(--ease) backwards;animation-delay:calc(var(--i)*60ms)}
+@media(max-width:359px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid2>.card h3,.grid2>.card .dsc{overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}}   /* узкие экраны: длинные слова не распирают карточку */
 .card.oos{opacity:.6}
 .badge-oos{position:absolute;top:14px;left:14px;z-index:2;background:var(--ink);color:var(--card);font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px}
 .card h3{padding:0 4px;min-height:34px}
@@ -168,15 +169,32 @@ input[type=text],input[type=tel],input[type=number]{display:block;width:100%;mar
 .ghost .spin,.mp-bot .spin{display:inline-block;vertical-align:-3px;margin-right:6px;border-color:#1F1D1933;border-top-color:var(--ink)}
 .mp{position:fixed;inset:0;z-index:74;display:flex;flex-direction:column;background:var(--paper);opacity:0;visibility:hidden;transform:translateY(24px);transition:opacity .3s,transform .4s cubic-bezier(.32,.72,0,1),visibility 0s .4s}
 .mp.on{opacity:1;visibility:visible;transform:none;transition:opacity .3s,transform .4s cubic-bezier(.32,.72,0,1)}
-.mp-map{position:relative;flex:1 1 auto;min-height:260px;background:#E9E4D8;overflow:hidden}
+.mp-map{position:relative;flex:1 1 auto;min-height:260px;background:#F4F1EA;overflow:hidden}
 #lmap{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .mp-off .ghost{width:auto;margin:14px auto 0;padding:10px 22px;display:block}
-.mp-st{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:9px 14px;border-radius:16px;background:rgba(31,29,25,.84);color:#F7F4EC;font-size:13px;line-height:1.3;box-shadow:0 6px 16px rgba(31,29,25,.25)}
+.mp-st{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:9px 14px;border-radius:16px;background:rgba(31,29,25,.84);color:#F7F4EC;font-size:13px;line-height:1.3;box-shadow:0 6px 16px rgba(31,29,25,.25)}
 .mp-st[hidden]{display:none}.mp-st button{flex:none;padding:6px 12px;border-radius:99px;background:#F7F4EC;color:var(--ink);font-weight:600;font-size:13px}.mp-st button[hidden]{display:none}
 .mp-off{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--ink2);font-size:14px;z-index:1}
 .mp-off[hidden]{display:none}
-.mp-pin{position:absolute;left:50%;top:50%;width:40px;height:52px;z-index:2;pointer-events:none;transform:translate(-50%,-100%);filter:drop-shadow(0 6px 6px rgba(31,29,25,.3));transition:transform .2s var(--ease)}
-.mp-pin.up{transform:translate(-50%,calc(-100% - 12px))}
+.mp-pin{position:absolute;left:50%;top:50%;width:0;height:0;z-index:2;pointer-events:none}
+.mp-pin i,.mp-pin b{position:absolute;display:block;box-sizing:border-box}
+.pin-sh{left:-6px;top:-3px;width:12px;height:6px;border-radius:50%;background:rgba(31,29,25,.32);transition:transform .2s var(--ease),opacity .2s}
+.pin-b{position:absolute;left:0;top:0;transition:transform .2s var(--ease)}
+.pin-st{left:-1.5px;top:-24px;width:3px;height:24px;border-radius:2px;background:var(--coral)}
+.pin-h{left:-21px;top:-62px;width:42px;height:42px;border-radius:50%;background:var(--coral);box-shadow:0 6px 14px rgba(31,29,25,.26)}
+.pin-h b{left:14px;top:14px;width:14px;height:14px;border-radius:50%;background:#fff}
+.mp-pin.up .pin-b{transform:translateY(-10px)}.mp-pin.up .pin-sh{transform:scale(.7);opacity:.7}
+.mp-pin.busy .pin-h b{left:11px;top:11px;width:20px;height:20px;background:none;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;animation:pin-r .8s linear infinite}
+@keyframes pin-r{to{transform:rotate(360deg)}}
+.mp-eta{position:absolute;left:50%;top:calc(50% + 14px);transform:translateX(-50%);z-index:2;pointer-events:none;white-space:nowrap;padding:8px 14px;border-radius:99px;background:#fff;color:var(--ink);font-size:13px;font-weight:600;line-height:1.2;box-shadow:0 6px 18px rgba(31,29,25,.16)}
+.mp-eta[hidden]{display:none}.mp-eta.out{background:var(--ink);color:#F7F4EC}
+.mp-gps{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:9px;height:44px;padding:0 20px;border-radius:99px;background:#fff;color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap;box-shadow:0 6px 20px rgba(31,29,25,.18)}
+.mp-gps:active{transform:translateX(-50%) scale(.98)}.mp-gps svg{width:16px;height:16px;fill:var(--ink);flex:none}
+.mp-gps .spin{border-color:#1F1D1933;border-top-color:var(--ink)}
+.mp-t{height:44px;padding:0 20px;display:flex;align-items:center;border-radius:99px;background:#fff;font:700 15px/1 Manrope,sans-serif;color:var(--ink);box-shadow:0 6px 18px rgba(31,29,25,.14)}
+.mp-top .rb{width:44px;height:44px;background:#fff;box-shadow:0 6px 18px rgba(31,29,25,.14)}
+.mp-q[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.pin-b,.pin-sh{transition:none}}
 .mp-top{position:absolute;top:calc(var(--top) + 10px);left:12px;right:12px;z-index:3;display:flex;gap:8px;align-items:center}
 .mp-top .rb{flex:none}
 .mp-q{position:relative;flex:1;min-width:0}.mp-q input{width:100%;height:44px;padding:0 46px 0 16px;border:0;border-radius:999px;background:var(--card);box-shadow:0 6px 18px rgba(31,29,25,.18);font-size:16px;color:var(--ink);outline:0}
@@ -188,7 +206,7 @@ input[type=text],input[type=tel],input[type=number]{display:block;width:100%;mar
 .mp-bot .ghost{margin-bottom:8px}
 #toast.on{max-width:calc(100vw - 32px);white-space:normal;text-align:center;border-radius:18px;width:max-content}
 body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
-#lmap.leaflet-container{font:inherit;background:#E9E4D8}.leaflet-control-attribution{font-size:10px;margin-bottom:12px!important}
+#lmap.leaflet-container{font:inherit;background:#F4F1EA}.leaflet-control-attribution{font-size:clamp(8.5px,2.45vw,10px);white-space:nowrap;margin-bottom:12px!important}
 #toast{position:fixed;left:50%;bottom:calc(var(--bot) + 170px);z-index:95;transform:translate(-50%,10px);background:var(--ink);color:var(--card);padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s;white-space:nowrap}#toast.on{opacity:1;transform:translate(-50%,0)}
 @keyframes in{from{opacity:0;transform:translateY(16px) scale(.96)}}
 .grid2>.card{height:100%}
@@ -339,19 +357,21 @@ body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
 <div class="mp" id="mp" role="dialog" aria-modal="true" aria-label="Выбор адреса на карте">
   <div class="mp-map">
     <div id="lmap"></div>
-    <div class="mp-off" id="mpOff" hidden><div>Карта не загрузилась.<br>Найдите адрес через поиск или определите местоположение.<br><button type="button" class="ghost" id="mpOffR">Повторить</button></div></div>
+    <div class="mp-off" id="mpOff" hidden><div>Карта не загрузилась.<br>Определите местоположение или впишите адрес в корзине.<br><button type="button" class="ghost" id="mpOffR">Повторить</button></div></div>
     <div class="mp-st" id="mpSt" hidden role="status"><span id="mpStT"></span><button type="button" id="mpStR" hidden>Повторить</button></div>
-    <svg class="mp-pin" id="mpPin" viewBox="0 0 40 52" aria-hidden="true"><path d="M20 2C10 2 2 10 2 20c0 13 18 30 18 30s18-17 18-30C38 10 30 2 20 2z" fill="#C96A4B" stroke="#fff" stroke-width="3"/><circle cx="20" cy="20" r="6" fill="#fff"/></svg>
+    <div class="mp-pin" id="mpPin" aria-hidden="true"><i class="pin-sh"></i><div class="pin-b"><i class="pin-st"></i><i class="pin-h"><b></b></i></div></div>
+    <div class="mp-eta" id="mpEta" hidden></div>
+    <button type="button" class="mp-gps" id="mpGps"></button>
     <div class="mp-top">
       <button type="button" class="rb" id="mpClose" aria-label="Закрыть карту">×</button>
-      <div class="mp-q"><input id="mpQ" type="search" placeholder="Улица, дом или место" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Поиск адреса"><button type="button" id="mpQc" hidden aria-label="Очистить поиск">×</button></div>
+      <div class="mp-t">Адрес доставки</div>
+      <div class="mp-q" hidden><input id="mpQ" type="search" placeholder="Улица, дом или место" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Поиск адреса"><button type="button" id="mpQc" hidden aria-label="Очистить поиск">×</button></div>
     </div>
     <div class="mp-sug" id="mpSug" hidden></div>
   </div>
   <div class="mp-bot">
     <div class="mp-addr" id="mpAddr">Передвиньте карту — пин укажет точку доставки</div>
     <p class="zst" id="mpZone"></p>
-    <button type="button" class="ghost" id="mpGps">📍 Определить местоположение</button>
     <button type="button" class="cta" id="mpOk" disabled>Продолжить</button>
   </div>
 </div>
@@ -682,7 +702,7 @@ $('f').onsubmit = async e => {
     lines.push(`📍 Адрес: ${esc(addr.address.trim())}`);
     if (f.comment) lines.push(`💬 Комментарий: ${esc(f.comment)}`);
     if (addr.lat != null) lines.push(`🗺 Карта: https://yandex.uz/maps/?pt=${addr.lng.toFixed(6)},${addr.lat.toFixed(6)}&amp;z=17&amp;l=map`);
-    lines.push(`🧭 Зона: ${ZONE_TXT[addr.zoneStatus]}${addr.zoneStatus === 'in' && addr.lat != null ? ` (${zoneEta(addr.lat, addr.lng)})` : ''} · ${SRC_TXT[addr.source]}`);
+    lines.push(`🧭 Зона: ${ZONE_TXT[addr.zoneStatus]}${addr.zoneStatus === 'in' && addr.lat != null ? ` (${zoneEta(addr.lat, addr.lng)})` : ''} · ${srcTxt(addr)}`);
   }
   lines.push(`💳 Оплата: ${esc(pay)}`, '', '🧾 <b>Блюда:</b>',
     ...lineItems().flatMap(l => [`• ${esc(l.name)} × ${l.qty} = ${money(l.sum)}`, ...(l.adds.length ? [`   + ${esc(l.adds.join(', '))}`] : [])]),
@@ -945,6 +965,7 @@ const OUT_TXT = 'Вне зоны доставки — доступен само�
 const MOCK_PLACES = [];   // тестовые адреса убраны: в заказ идут только реальные точки
 const ZONE_TXT = {in:'в зоне доставки', out:'вне зоны доставки', unknown:'не проверена', checking:'проверяется'};
 const SRC_TXT = {gps:'по GPS', pin:'точка на карте', search:'из поиска', manual:'введён вручную'};
+const srcTxt = a => a.source === 'manual' && a.lat != null ? 'точка на карте, адрес дополнен' : SRC_TXT[a.source];   // дописали квартиру — точка осталась
 const EMPTY_ADDR = () => ({address:'', lat:null, lng:null, zoneStatus:'unknown', source:'manual'});
 const okNum = (x, lim) => typeof x === 'number' && isFinite(x) && Math.abs(x) <= lim;
 const kmTo = (a, b) => { const R = 6371, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r; const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
@@ -993,7 +1014,7 @@ function renderAddr(){
   $('ptBack').hidden = !pointLost();
   dnote();
   z.textContent = !addr.address ? '' : pointLost() ? '⚠️ Адрес изменён — точка на карте убрана' : addr.zoneStatus === 'checking' ? 'Проверяем зону доставки…'
-    : `${addr.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(addr.lat, addr.lng)}` : addr.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зона не проверена'} · ${SRC_TXT[addr.source]}`;
+    : `${addr.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(addr.lat, addr.lng)}` : addr.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зона не проверена'} · ${srcTxt(addr)}`;
 }
 function setAddr(a){
   zoneSeq++;   // отменяем незавершённую проверку зоны для прежнего адреса
@@ -1068,10 +1089,63 @@ function loadLeaflet(){
   ]).catch(e => { leafletP = null; throw e; });
 }
 
+// Современные цвета карты: каждая картинка перекрашивается один раз при загрузке (места и улицы остаются прежними).
+// Пары «цвет OpenStreetMap → цвет DELI CATZ»; промежуточные оттенки подбираются плавно
+const TONE = ['F2EFE9F7F4ED','E0DFDFF5F2EB','DDDDDDF4F0E8','D0D0D0F1ECE2','D9D0C9E3DBCE','C4B8ABD9D0C2','FFD6D1F8EFE4','F2DAD9F6EFE6','EBDBE8F2EDE6','FFFFE5FBF4E1','C8FACCD5EACB','CDEBB0DCECCC','ADD19ECDE2BC',
+  'DFFCE2E2F0D9','AAE0CBCFE8DB','88E0BEC0E2D0','AAD3DFB4DCEE','FCD6A4FFE3B3','F9B29CFFD7A1','E892A2FFCB8E','F7FABFFFF3D2','FFFFFFFFFFFF','BBBBBBDAD3C7','A06B00DDB06A','C84E2FE0A264','707D05DCC78A',
+  'DF8080D68A84','D04040BE5654','8080FFC5D3E6','0000FF9DB4D6','AC39AC8576A6','734A08A9794F','7981B05A67A3','BCC0D7ABB2D2','8461C47354B2','0092DA4F93BD','BF0000B23C3C','C7C7B4DDD6CA','000000232019','6666665D574D','999999A39B8D']
+  .map(s => [0,2,4,6,8,10].map(i => parseInt(s.substr(i, 2), 16)));
+const toneD = new Int16Array(262144 * 3), toneOk = new Uint8Array(262144);   // поправки цвета; считаются по мере надобности
+function toneCell(i){
+  let c = [i >> 12, i >> 6 & 63, i & 63].map(v => v * 255 / 63); const src = c, base = [245,242,235];
+  const [r, g, b] = c, s = x => (x = Math.max(0, Math.min(1, x))) * x * (3 - 2 * x), red = r - g, hue = (g - b) / (red || 1);
+  const soft = (to, k, a) => c = c.map((v, j) => v + (base[j] + (to[j] - base[j]) * Math.min(1, k) - v) * a);
+  if (r > 185 && red > 0 && red < 150) soft([228,220,206], red / 110, s((red - 12) / 22) * s((.28 - hue) / .1) * s((hue + .2) / .06) * s((r - 185) / 20) * Math.max(s((80 - red) / 15), s((r - 232 - (red - 75) * .1) / 6)));   // розовые пунктиры дорожек → бежевые; красные подписи больниц не трогаем
+  else if (b > r && b > g) soft([176,193,216], (b - r) / 200, s((Math.min(b - r, b - g) - 30) / 25) * s((40 - Math.abs(r - g)) / 20) * s((b - 214) / 10));   // синие пунктиры → голубые; названия метро и аэропорта остаются
+  let w = 1e-4; const d = [0,0,0];
+  for (const a of TONE) {
+    const k = 900 / ((c[0]-a[0])**2 + (c[1]-a[1])**2 + (c[2]-a[2])**2 + 30) ** 2;
+    w += k; for (let j = 0; j < 3; j++) d[j] += k * (a[j+3] - a[j]);
+  }
+  for (let j = 0; j < 3; j++) toneD[i*3+j] = Math.round(c[j] + d[j] / w - src[j]);
+  toneOk[i] = 1;
+}
+function toneTile(p){   // p — Uint8ClampedArray: выход за 0…255 обрезается сам
+  for (let i = 0; i < p.length; i += 4) {
+    const k = (p[i] * 63 + 127) / 255 << 12 | (p[i+1] * 63 + 127) / 255 << 6 | (p[i+2] * 63 + 127) / 255;
+    if (!toneOk[k]) toneCell(k);
+    p[i] += toneD[k*3]; p[i+1] += toneD[k*3+1]; p[i+2] += toneD[k*3+2];
+  }
+}
+function toneLayer(url, o){
+  const layer = L.tileLayer(url, o);
+  layer.createTile = function(coords, done){
+    const c = document.createElement('canvas'), im = c._im = new Image(); c.width = c.height = 256;
+    im.crossOrigin = 'anonymous';   // без этого браузер не даст читать цвета
+    im.onload = () => {
+      try {
+        const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(im, 0, 0, 256, 256);
+        try { const d = g.getImageData(0, 0, 256, 256); toneTile(d.data); g.putImageData(d, 0, 0); } catch {}   // не вышло — остаются обычные цвета
+        done(null, c);
+      } catch (e) { done(e, c); }
+    };
+    const url = this.getTileUrl(coords); let tries = 0;
+    im.onerror = () => setTimeout(() => {   // один квадрат не загрузился, а сервер работает — пробуем ещё, чтобы не было дыр
+      if (!im.onload) return;
+      if (tileOk && tries++ < 3) im.src = url + '?r=' + tries; else done(new Error('tile'), c);
+    }, 700 * (tries + 1));
+    im.src = url;
+    return c;
+  };
+  layer._abortLoading = () => {};   // стандартная отмена рассчитана на <img>; лишние загрузки гасим сами
+  layer.on('tileunload', e => { const im = e.tile._im; if (im) { im.onload = im.onerror = null; if (!im.complete) im.src = ''; e.tile._im = null; e.tile.width = e.tile.height = 0; } });   // 0 — сразу отдаём память (важно для iPhone)
+  return layer;
+}
+
 // Тайлы: основной сервер и бесплатные запасные; переключение по ошибкам или таймауту
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const TILES = [
-  {url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19, attribution:OSM_ATTR}},
+  {tone:true, url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19, attribution:OSM_ATTR}},
   {url:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', o:{maxZoom:20, subdomains:'abcd', attribution:OSM_ATTR + ' &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}},
   {url:'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', o:{maxZoom:19, subdomains:'abc', attribution:OSM_ATTR + ', тайлы OSM France'}}
 ];
@@ -1083,9 +1157,9 @@ function useTiles(i){
   clearTimeout(tileT);
   if (tileLayer) { map.removeLayer(tileLayer); tileLayer.off(); tileLayer = null; }   // сначала remove — Leaflet убирает подпись слоя
   tileOk = false; tileErr = 0;
-  if (i >= TILES.length) { mapStatus(navigator.onLine === false ? 'Нет интернета — карта не загрузилась' : 'Карта не загрузилась. Найдите адрес через поиск или геолокацию', true); return; }
+  if (i >= TILES.length) { mapStatus(navigator.onLine === false ? 'Нет интернета — карта не загрузилась' : 'Карта не загрузилась. Определите местоположение или впишите адрес в корзине', true); return; }
   mapStatus(i ? 'Пробуем другой сервер карты…' : 'Загружаем карту…');
-  const t = TILES[i], layer = tileLayer = L.tileLayer(t.url, {...t.o, keepBuffer:2});
+  const t = TILES[i], layer = tileLayer = (t.tone ? toneLayer : L.tileLayer)(t.url, {...t.o, keepBuffer:2});
   layer.on('tileload', () => {
     if (layer !== tileLayer) return;
     tileErr = 0;
@@ -1117,11 +1191,11 @@ function initMap(c){
   map.attributionControl.setPrefix(false);
   map.setMinZoom(Math.min(12, Math.max(10, map.getBoundsZoom(city) || 10)));
   prog = true; map.setView([c.lat, c.lng], 16, {animate:false}); prog = false;
-  // граница города: линия, всё за ней затемнено
-  L.polygon([[[-85,-180],[-85,180],[85,180],[85,-180]], ...rings], {renderer:L.svg({padding:1}), interactive:false, color:'#6E7B68', weight:2.5, fillColor:'#1F1D19', fillOpacity:.38, attribution:'границы: geoBoundaries'}).addTo(map);
+  // граница города: линия, всё за ней приглушено
+  L.polygon([[[-85,-180],[-85,180],[85,180],[85,-180]], ...rings], {renderer:L.svg({padding:1}), interactive:false, color:'#6E7B68', weight:2.5, fillColor:'#CFCBC0', fillOpacity:.72, attribution:'границы: geoBoundaries'}).addTo(map);
   useTiles(0);
   requestAnimationFrame(fixSize);
-  map.on('movestart', () => $('mpPin').classList.add('up'));
+  map.on('movestart', () => { $('mpPin').classList.add('up'); if (!prog) $('mpEta').hidden = true; });
   map.on('dragstart', () => { userMoved = true; sugHide(); });
   map.on('moveend', () => {
     $('mpPin').classList.remove('up');
@@ -1136,8 +1210,13 @@ function renderPick(){
   const z = $('mpZone');
   z.className = 'zst' + (pick.zoneStatus === 'in' ? ' in' : pick.zoneStatus === 'out' ? ' out' : '');
   if (!pick.address && !busy && gpsErr) { z.className = 'zst out'; z.textContent = '📍 ' + gpsErr; }
-  else z.textContent = !pick.address && !busy ? '' : busy ? 'Проверяем зону доставки…'
+  else z.textContent = !pick.address && !busy ? (gpsBusy ? '📍 Разрешите геолокацию — карта сама найдёт вас' : '') : busy ? 'Проверяем зону доставки…'
     : pick.zoneStatus === 'in' ? `✅ В зоне доставки · ${zoneEta(pick.lat, pick.lng)}` : pick.zoneStatus === 'out' ? '⛔ ' + OUT_TXT : '⚠️ Зону проверить не удалось — уточним по телефону';
+  $('mpPin').classList.toggle('busy', busy);
+  const eta = $('mpEta'), out = pick.zoneStatus === 'out';
+  eta.hidden = busy || pick.lat == null || !['in', 'out'].includes(pick.zoneStatus);
+  eta.classList.toggle('out', out);
+  eta.textContent = eta.hidden ? '' : out ? 'Сюда не доставляем' : 'Доставка ' + zoneEta(pick.lat, pick.lng).replace('≈', '');
   $('mpOk').disabled = busy || !pick.address || pick.zoneStatus === 'out';
   $('mpOk').textContent = pick.zoneStatus === 'out' && !busy ? 'Вне зоны доставки' : 'Продолжить';
 }
@@ -1168,7 +1247,7 @@ async function mpOpen(withGps){
   $('mpQ').value = ''; $('mpQc').hidden = true; sugHide();
   $('mp').classList.add('on'); document.body.classList.add('mp-open'); syncBack();
   renderPick();
-  if (withGps) gpsLocate();
+  if (withGps || pick.lat == null) gpsLocate(!withGps);   // точки ещё нет — сразу просим разрешение на геолокацию
   ensureMap(true);
 }
 async function ensureMap(recenter){
@@ -1199,23 +1278,50 @@ $('mpOk').onclick = () => {
 };
 
 // --- GPS ---
-function gpsDone(){ gpsBusy = false; $('mpGps').disabled = false; $('mpGps').textContent = '📍 Определить местоположение'; }
-function gpsLocate(){
+const GPS_BTN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M15.2.8 9.9 15.2 7.4 8.6.8 6.1z"/></svg>Моё местоположение';
+function gpsDone(){ gpsBusy = false; $('mpGps').disabled = false; $('mpGps').innerHTML = GPS_BTN; }
+// Telegram (Bot API 8.0+) спрашивает разрешение сам и помнит ответ; в браузере и старых версиях — обычный запрос
+const LM = v('8.0') && tg.LocationManager?.getLocation ? tg.LocationManager : null;
+let lmP = null, gpsKnown = false;
+function lmInit(){
+  return lmP = lmP || new Promise(done => {
+    if (!LM) return done(false);
+    if (LM.isInited) return done(true);
+    setTimeout(() => done(!!LM.isInited), 2000);   // не ответил — берём обычный запрос
+    try { LM.init(() => done(true)); } catch { done(false); }
+  });
+}
+function webPos(ok, err){
+  if (!navigator.geolocation) return err({code:2});
+  navigator.geolocation.getCurrentPosition(ok, err, {enableHighAccuracy:true, timeout:9000, maximumAge:30000});
+}
+async function getPos(ok, err){
+  if (await lmInit() && LM.isLocationAvailable) {
+    try {
+      LM.getLocation(d => d ? ok({coords:{latitude:d.latitude, longitude:d.longitude, accuracy:d.horizontal_accuracy || 0}})
+        : LM.isAccessGranted ? webPos(ok, err) : err({code:1}));
+      return;
+    } catch {}
+  }
+  webPos(ok, err);
+}
+const gpsDenied = () => !!LM?.isInited && LM.isLocationAvailable && LM.isAccessRequested && !LM.isAccessGranted;
+function gpsLocate(auto){   // auto — карта открылась сама по себе: без всплывающих сообщений, подсказка внизу
   if (gpsBusy) return;
-  if (!navigator.geolocation) { toast('Геолокация недоступна — выберите точку на карте', 3500); return; }
+  if (!LM && !navigator.geolocation) { if (!auto) toast('Геолокация недоступна — выберите точку на карте', 3500); return; }
   const tok = ++gpsTok;
   gpsBusy = true; userMoved = false; gpsErr = '';
-  $('mpGps').disabled = true; $('mpGps').innerHTML = '<i class="spin"></i>Определяем…';
-  const fail = m => { if (tok !== gpsTok) return; gpsTok++; gpsDone(); gpsErr = m; renderPick(); toast(m, 4000); };   // координаты не подставляем — остаётся ручной выбор пина
-  const guard = setTimeout(() => fail('Не удалось определить местоположение — выберите точку на карте'), 11000);   // некоторые WebView не вызывают колбэк
-  navigator.geolocation.getCurrentPosition(p => {
-    clearTimeout(guard);
+  $('mpGps').disabled = true; $('mpGps').innerHTML = '<i class="spin"></i>Определяем…'; renderPick();
+  const fail = m => { if (tok !== gpsTok) return; gpsTok++; gpsDone(); gpsErr = m; renderPick(); if (!auto) toast(m, 4000); };   // координаты не подставляем — остаётся ручной выбор пина
+  const guard = setTimeout(() => fail('Не удалось определить местоположение — выберите точку на карте'), gpsKnown || LM?.isAccessGranted ? 11000 : 45000);   // некоторые WebView не вызывают колбэк; в первый раз даём время ответить на запрос
+  getPos(p => {
+    clearTimeout(guard); gpsKnown = true;
     if (tok !== gpsTok) return;
     gpsTok++; gpsDone();
     const {latitude:lat, longitude:lng, accuracy} = p.coords;
-    if (userMoved) { toast('Вы уже выбрали точку вручную — оставили её', 2500); return; }
+    if (userMoved) { if (!auto) toast('Вы уже выбрали точку вручную — оставили её', 2500); return; }
     if (localZone(lat, lng).status === 'out') {   // клиент за городом: карту не уводим, точку выбирает сам
-      gpsErr = 'Вы сейчас за пределами Ташкента. Доставляем только по городу — выберите точку на карте'; renderPick(); toast(gpsErr, 4000); return;
+      gpsErr = 'Вы сейчас за пределами Ташкента. Доставляем только по городу — выберите точку на карте'; renderPick(); if (!auto) toast(gpsErr, 4000); return;
     }
     mapTo(lat, lng, 17);
     resolvePoint(lat, lng, 'gps');
@@ -1225,9 +1331,16 @@ function gpsLocate(){
     fail(err?.code === 1 ? 'Доступ к геолокации запрещён — разрешите его или выберите точку на карте'
        : err?.code === 3 ? 'Местоположение определяется слишком долго — выберите точку на карте'
        : 'Не удалось определить местоположение — выберите точку на карте');
-  }, {enableHighAccuracy:true, timeout:9000, maximumAge:30000});
+  });
 }
-$('mpGps').onclick = () => { haptic(); gpsLocate(); };
+gpsDone();
+$('mpGps').onclick = () => {
+  haptic();
+  if (gpsDenied()) {   // раньше отказали: Telegram второй раз не спросит — открываем его настройки
+    try { LM.openSettings(); toast('Включите геолокацию и нажмите «Моё местоположение» ещё раз', 4500); return; } catch {}
+  }
+  gpsLocate();
+};
 
 // --- поиск адреса с подсказками ---
 function sugHide(){ $('mpSug').hidden = true; $('mpSug').innerHTML = ''; }

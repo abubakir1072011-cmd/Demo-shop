@@ -1118,13 +1118,13 @@ function toneTile(p){   // p — Uint8ClampedArray: выход за 0…255 об
   }
 }
 const sharpL = new Float32Array(65536);
-function sharpTile(p){   // чуть резче надписи: на iPhone картинка карты растягивается и мутнеет
+function sharpTile(p, k){   // чуть резче надписи: на iPhone картинка карты растягивается и мутнеет
   const L = sharpL, n = 256;
   for (let i = 0; i < 65536; i++) L[i] = .3 * p[i*4] + .59 * p[i*4+1] + .11 * p[i*4+2];
   for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
     const i = y * n + x, d = L[i] - (L[i-1] + L[i+1] + L[i-n] + L[i+n]) * .15 - (L[i-n-1] + L[i-n+1] + L[i+n-1] + L[i+n+1]) * .1;
     if (d > -7 || L[i] > 200) continue;   // только тёмное на светлом, то есть буквы и значки; фон, дома и дороги не трогаем
-    p[i*4] += d * .8; p[i*4+1] += d * .8; p[i*4+2] += d * .8;
+    p[i*4] += d * k; p[i*4+1] += d * k; p[i*4+2] += d * k;
   }
 }
 function toneLayer(url, o){
@@ -1135,7 +1135,7 @@ function toneLayer(url, o){
     im.onload = () => {
       try {
         const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(im, 0, 0, 256, 256);
-        try { const d = g.getImageData(0, 0, 256, 256); toneTile(d.data); sharpTile(d.data); g.putImageData(d, 0, 0); } catch {}   // не вышло — остаются обычные цвета
+        try { const d = g.getImageData(0, 0, 256, 256); toneTile(d.data); sharpTile(d.data, coords.z > 14 ? .8 : .4); g.putImageData(d, 0, 0); } catch {}   // не вышло — остаются обычные цвета
         done(null, c);
       } catch (e) { done(e, c); }
     };

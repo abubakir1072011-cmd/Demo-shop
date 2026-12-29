@@ -169,7 +169,7 @@ input[type=text],input[type=tel],input[type=number]{display:block;width:100%;mar
 .ghost .spin,.mp-bot .spin{display:inline-block;vertical-align:-3px;margin-right:6px;border-color:#1F1D1933;border-top-color:var(--ink)}
 .mp{position:fixed;inset:0;z-index:74;display:flex;flex-direction:column;background:var(--paper);opacity:0;visibility:hidden;transform:translateY(24px);transition:opacity .3s,transform .4s cubic-bezier(.32,.72,0,1),visibility 0s .4s}
 .mp.on{opacity:1;visibility:visible;transform:none;transition:opacity .3s,transform .4s cubic-bezier(.32,.72,0,1)}
-.mp-map{position:relative;flex:1 1 auto;min-height:260px;background:#F1F3F0;overflow:hidden}
+.mp-map{position:relative;flex:1 1 auto;min-height:260px;background:#CCCAF4;overflow:hidden}
 #lmap{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .mp-off .ghost{width:auto;margin:14px auto 0;padding:10px 22px;display:block}
 .mp-st{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);padding:9px 14px;border-radius:16px;background:rgba(31,29,25,.84);color:#F7F4EC;font-size:13px;line-height:1.3;box-shadow:0 6px 16px rgba(31,29,25,.25)}
@@ -206,7 +206,7 @@ input[type=text],input[type=tel],input[type=number]{display:block;width:100%;mar
 .mp-bot .ghost{margin-bottom:8px}
 #toast.on{max-width:calc(100vw - 32px);white-space:normal;text-align:center;border-radius:18px;width:max-content}
 body.mp-open #toast{bottom:calc(var(--bot) + 240px)}
-#lmap.leaflet-container{font:inherit;background:#F1F3F0}.leaflet-control-attribution{font-size:clamp(8.5px,2.45vw,10px);white-space:nowrap;margin-bottom:12px!important}
+#lmap.leaflet-container{font:inherit;background:#CCCAF4}.leaflet-gl-layer{overflow:hidden}.leaflet-gl-layer .maplibregl-canvas{position:absolute;left:0;top:0}.leaflet-control-attribution{font-size:clamp(8.5px,2.45vw,10px);white-space:nowrap;margin-bottom:12px!important}
 #toast{position:fixed;left:50%;bottom:calc(var(--bot) + 170px);z-index:95;transform:translate(-50%,10px);background:var(--ink);color:var(--card);padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .3s;white-space:nowrap}#toast.on{opacity:1;transform:translate(-50%,0)}
 @keyframes in{from{opacity:0;transform:translateY(16px) scale(.96)}}
 .grid2>.card{height:100%}
@@ -1066,11 +1066,11 @@ const LEAFLET_SRC = [
 ];
 const LEAFLET_SRI = {css:'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=', js:'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='};
 const leafletCssOk = () => { const p = document.createElement('div'); p.className = 'leaflet-pane'; p.style.visibility = 'hidden'; document.body.append(p); const ok = getComputedStyle(p).position === 'absolute'; p.remove(); return ok; };
-function loadTag(kind, url){
+function loadTag(kind, url, sri, ms){
   return new Promise((res, rej) => {
     const el = kind === 'css' ? Object.assign(document.createElement('link'), {rel:'stylesheet', href:url}) : Object.assign(document.createElement('script'), {src:url});
-    el.integrity = LEAFLET_SRI[kind]; el.crossOrigin = 'anonymous';
-    const t = setTimeout(() => fail(), 10000);
+    el.integrity = sri || LEAFLET_SRI[kind]; el.crossOrigin = 'anonymous';
+    const t = setTimeout(() => fail(), ms || 10000);
     function fail(){ clearTimeout(t); el.onload = el.onerror = null; el.remove(); rej(new Error(kind)); }
     el.onload = () => { clearTimeout(t); res(); };
     el.onerror = fail;
@@ -1152,9 +1152,113 @@ function toneLayer(url, o){
   return layer;
 }
 
+// Рисованная карта (MapLibre + OpenFreeMap: бесплатно, без ключей). Не загрузилась — включаются картинки ниже
+const GL_CDN = ['https://cdn.jsdelivr.net/npm/', 'https://unpkg.com/'];
+const GL_JS = [
+  ['maplibre-gl@5.24.2/dist/maplibre-gl.js', 'sha256-6ZgdNFWrBbxJPxG37BYUjURFM1ci3B9I7/uKvM+Jbbk=', () => !!window.maplibregl],
+  ['@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js', 'sha256-Hmz4yz61/ZCYeaob82o4P7UGyaWy27+rq85lopTdH8s=', () => !!L.maplibreGL]
+];
+let glP = null;
+function loadGL(){
+  return glP = glP || (async () => {
+    for (const [file, sri, ok] of GL_JS) {
+      for (const cdn of GL_CDN) { if (ok()) break; try { await loadTag('js', cdn + file, sri, 15000); } catch {} }
+      if (!ok()) throw new Error('gl');
+    }
+  })().catch(e => { glP = null; throw e; });
+}
+// Значки мест: [цвет, контур в сетке 24×24]. Рисуются прямо в браузере, без загрузки картинок
+const POI = {
+  food:['#F0704A','M7 5v5a2 2 0 0 0 4 0V5M9 5v14M16 19V5c-2.5 2-2.5 6 0 8'],
+  cafe:['#F0704A','M5 8h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 9h1a2.2 2.2 0 0 1 0 4.5h-1'],
+  shop:['#3F83F0','M6 9h12l-1 10H7zM9 9V8a3 3 0 0 1 6 0v1'],
+  med:['#E4486A','M12 6v12M6 12h12'],
+  edu:['#73718F','M3 10l9-4 9 4-9 4zM7 12v4c3 2 7 2 10 0v-4'],
+  park:['#3E9D6B','M12 20v-6M12 4l5.5 10h-11z'],
+  hotel:['#7A5AF0','M4 7v11M4 15h16v3M20 15v-2a3 3 0 0 0-3-3h-7v5'],
+  bank:['#73718F','M4 10l8-5 8 5zM7 11v6M12 11v6M17 11v6M5 19h14'],
+  fun:['#1F9AA0','M12 5l2.1 4.6 5 .6-3.7 3.4 1 5-4.4-2.5-4.4 2.5 1-5-3.7-3.4 5-.6z'],
+  sport:['#7A5AF0','M5 9v6M8 7v10M16 7v10M19 9v6M8 12h8'],
+  faith:['#73718F','M6 19v-6a6 6 0 0 1 12 0v6zM12 7V4'],
+  gov:['#73718F','M7 20V5h10l-2 3.5 2 3.5H7'],
+  fuel:['#3F83F0','M12 5c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z'],
+  train:['#4A5FD0','M7 5h10v11H7zM7 11h10M8 19h8'],
+  metro:['#2757D6','M3.5 19 8 6.5l4 8.5 4-8.5L20.5 19']
+};
+function poiImage(id){
+  const [color, path] = POI[id] || [], c = document.createElement('canvas'), g = c.getContext('2d'); if (!path) return null;
+  c.width = c.height = 72; g.scale(3, 3); g.lineCap = g.lineJoin = 'round';
+  if (id === 'metro') {   // просто буква «М» с белой обводкой
+    for (const [st, lw] of [['#fff', 7.5], [color, 4.2]]) { g.strokeStyle = st; g.lineWidth = lw; g.stroke(new Path2D(path)); }
+    return g.getImageData(0, 0, 72, 72);
+  }
+  g.beginPath(); g.arc(12, 12, 11.5, 0, 7); g.fillStyle = 'rgba(255,255,255,.85)'; g.fill();
+  g.beginPath(); g.arc(12, 12, 10.3, 0, 7); g.fillStyle = color; g.fill();
+  g.translate(4.8, 4.8); g.scale(.6, .6); g.lineWidth = id === 'med' ? 3.6 : 2.3; g.strokeStyle = '#fff'; g.stroke(new Path2D(path));
+  return g.getImageData(0, 0, 72, 72);
+}
+// Стиль: сиреневая зона доставки, упрощённые дома, крупные махалли, круглые значки мест; названия по-русски, если они есть
+const ZONE_TINT = ['#6064F2', .32];   // цвет и сила заливки зоны доставки
+function glStyle(){
+  const hex = c => [1,3,5].map(i => parseInt(c.substr(i, 2), 16)), tint = c => { const a = hex(c), b = hex(ZONE_TINT[0]), k = ZONE_TINT[1]; return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k))})`; };
+  const full = ['coalesce', ['get','name:ru'], ['get','name']], cls = (...c) => ['in', ['get','class'], ['literal', c]];
+  const w = (...st) => ['interpolate', ['exponential',1.5], ['zoom'], ...st];
+  const cut = (long, short) => [['==', ['slice', full, 0, long.length], long], ['concat', short, ['slice', full, long.length]]];
+  const street = ['case', ['!', ['any', ['has','name:ru'], ['has','name']]], '', ...cut('улица ','ул. '), ...cut('проспект ','просп. '), ...cut('переулок ','пер. '), full];
+  const line = (id, filter, color, width, extra = {}) => ({id, type:'line', source:'m', 'source-layer':'transportation', filter, layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':tint(color),'line-width':width, ...extra.paint}, ...(extra.minzoom ? {minzoom:extra.minzoom} : {})});
+  const label = (id, layer, filter, layout, color, extra = {}) => ({id, type:'symbol', source:'m', 'source-layer':layer, filter, layout:{'text-field':full,'text-font':['Noto Sans Regular'], ...layout}, paint:{'text-color':color,'text-halo-color':'rgba(232,231,253,.92)','text-halo-width':1.5}, ...extra});
+  const fill = (id, layer, color, filter, extra = {}) => ({id, type:'fill', source:'m', 'source-layer':layer, ...(filter ? {filter} : {}), paint:{'fill-color':tint(color), ...extra.paint}, ...(extra.minzoom ? {minzoom:extra.minzoom} : {})});
+  // Места: важные видны издалека, остальные — ближе; где тесно, остаётся значок без подписи
+  const KIND = {food:['restaurant','fast_food','bar','beer'], cafe:['cafe','ice_cream','bakery'], med:['hospital','pharmacy','doctors','dentist','clinic'], edu:['school','college','library','kindergarten'],
+    park:['park','garden','zoo'], hotel:['lodging'], bank:['bank'], fun:['museum','attraction','theatre','theater','cinema','monument','castle','aquarium','theme_park'], sport:['stadium','swimming','sports_centre','fitness_centre'],
+    faith:['place_of_worship'], gov:['town_hall','police','post','fire_station','courthouse','embassy'], fuel:['fuel'], train:['railway']};
+  const kind = f => ['match', ['get','class'], ...Object.entries(KIND).flatMap(([k, c]) => [c, f(k)]), f('shop')];
+  const sub = (...c) => ['in', ['get','subclass'], ['literal', c]];
+  const major = ['any', cls('hospital','college','stadium','museum','attraction','theatre','theater','zoo','park','castle'), sub('mall','department_store','marketplace','station','university')];
+  const middle = ['any', cls('school','library','pharmacy','bank','lodging','grocery','fuel','place_of_worship','police','town_hall','cinema','monument','embassy','courthouse','swimming','sports_centre'), sub('post_office')];
+  const rest = cls('restaurant','fast_food','bar','beer','cafe','ice_cream','bakery','shop','clothing_store','hairdresser','doctors','dentist','clinic','car','laundry','kindergarten','fitness_centre','fire_station','garden','theme_park','aquarium');
+  const noise = sub('subway','post_box','tram_stop','subway_entrance','bicycle_parking','parking');
+  const known = ['match', ['get','subclass'], 'pharmacy','Аптека', 'school','Школа', 'kindergarten','Детский сад', 'fuel','АЗС', 'supermarket','Супермаркет', 'muslim','Мечеть', 'hospital','Больница', 'bank','Банк', ''];   // нет названия — пишем тип
+  const poiName = ['coalesce', ['get','name:ru'], ['get','name'], known];
+  const poi = (id, filter, size, minzoom) => label(id, 'poi', ['all', ['!', noise], filter, ['!=', poiName, '']], {'text-field':poiName, 'text-size':size, 'text-max-width':8, 'icon-image':kind(k => k), 'text-variable-anchor':['left','top','right','bottom'], 'text-radial-offset':1.15, 'text-justify':'auto',
+    'text-optional':true, 'icon-padding':3, 'symbol-sort-key':['coalesce', ['get','rank'], 99]}, kind(k => ({food:'#C24C28', cafe:'#C24C28', med:'#B92E50', park:'#26764C', hotel:'#5B3FD0', sport:'#5B3FD0', fun:'#12757A', shop:'#2560C0', fuel:'#2560C0', train:'#3448B0'})[k] || '#514F6E'), {minzoom});
+  const small = cls('minor','service','track'), mid = cls('secondary','tertiary'), big = cls('primary'), huge = cls('motorway','trunk');
+  return {version:8, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources:{m:{type:'vector', url:'https://tiles.openfreemap.org/planet'}}, layers:[
+    {id:'bg', type:'background', paint:{'background-color':tint('#F5F4F6')}},
+    fill('hosp','landuse','#F8DCE0', cls('hospital')),
+    fill('sch','landuse','#ECEAF0', cls('school','university','college','stadium')),
+    fill('grass','landcover','#B9E0AE', cls('grass','wood')),
+    fill('park','park','#B9E0AE'),
+    fill('water','water','#7DBBFA'),
+    {id:'canal', type:'line', source:'m', 'source-layer':'waterway', paint:{'line-color':tint('#7DBBFA'),'line-width':w(12,1,18,7)}},
+    fill('house','building','#DFDCE8', null, {minzoom:15, paint:{'fill-opacity':['interpolate', ['linear'], ['zoom'], 15,0, 16,.45, 17,.9]}}),
+    line('path', cls('path'), '#FFFFFF', w(14,.6,18,3), {minzoom:14, paint:{'line-opacity':.55}}),
+    line('small-c', small, '#A9A6C8', w(13,1.2,15,5,18,22), {minzoom:13}),
+    line('mid-c', mid, '#E2B79C', w(10,1.4,14,6.5,18,32)),
+    line('big-c', big, '#E2A98A', w(9,1.5,14,9,18,40)),
+    line('huge-c', huge, '#DD9670', w(9,1.8,14,10.5,18,44)),
+    line('small', small, '#FFFFFF', w(13,.6,15,3.8,18,20), {minzoom:13}),
+    line('mid', mid, '#FBE6BD', w(10,.8,14,5.1,18,29.5)),
+    line('big', big, '#FCDDA0', w(9,.9,14,7.4,18,37)),
+    line('huge', huge, '#F8BF86', w(9,1.1,14,8.8,18,41)),
+    line('rail', cls('rail'), '#A7A3C4', w(12,.8,18,3)),
+    line('subway', ['all', cls('transit'), ['==', ['get','subclass'], 'subway']], '#D9486B', w(11,1.2,15,2.6,18,4), {paint:{'line-opacity':.55}}),
+    label('l-num','housenumber', true, {'text-field':['get','housenumber'],'text-size':11}, '#7F7BA6', {minzoom:16.4}),
+    poi('l-poi3', ['all', ['!', major], ['!', middle], rest], 11.5, 15.6),
+    poi('l-poi2', ['all', ['!', major], middle], 12, 14.7),
+    label('l-street','transportation_name', cls('motorway','trunk','primary','secondary','tertiary','minor'), {'text-field':street,'symbol-placement':'line','text-size':w(13,11.5,18,16),'symbol-spacing':300}, '#35334F', {minzoom:13}),
+    label('l-area','place', cls('suburb','quarter','neighbourhood'), {'text-font':['Noto Sans Bold'],'text-size':w(11,10.5,16,14),'text-max-width':8,'text-transform':'uppercase','text-letter-spacing':.03}, '#8480C6', {maxzoom:17.5}),
+    poi('l-poi1', major, 12.5, 13),
+    label('l-air','aerodrome_label', true, {'text-size':12,'text-max-width':8}, '#3448B0', {minzoom:10}),
+    label('l-metro','poi', ['==',['get','subclass'],'subway'], {'text-field':['case', ['all', ['has','name:ru'], ['has','name:latin'], ['!=', ['get','name:ru'], ['get','name:latin']]], ['format', ['get','name:ru'], {'text-font':['literal',['Noto Sans Bold']]}, '\n', {}, ['get','name:latin'], {'font-scale':.86}], ['format', full, {'text-font':['literal',['Noto Sans Bold']]}]],
+      'icon-image':'metro','icon-allow-overlap':true,'text-optional':true,'text-size':13,'text-anchor':'top','text-offset':[0,.95],'text-max-width':10}, '#2350C4', {minzoom:12.3})
+  ]};
+}
+
 // Тайлы: основной сервер и бесплатные запасные; переключение по ошибкам или таймауту
 const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const TILES = [
+  {gl:true, attr:'<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ' + OSM_ATTR},
   {tone:true, url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19, attribution:OSM_ATTR}},
   {url:'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', o:{maxZoom:20, subdomains:'abcd', attribution:OSM_ATTR + ' &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'}},
   {url:'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', o:{maxZoom:19, subdomains:'abc', attribution:OSM_ATTR + ', тайлы OSM France'}}
@@ -1165,10 +1269,11 @@ function mapStatus(text, retry){
 }
 function useTiles(i){
   clearTimeout(tileT);
-  if (tileLayer) { map.removeLayer(tileLayer); tileLayer.off(); tileLayer = null; }   // сначала remove — Leaflet убирает подпись слоя
+  if (tileLayer) { if (map.hasLayer(tileLayer)) map.removeLayer(tileLayer); tileLayer.off(); tileLayer = null; }   // сначала remove — Leaflet убирает подпись слоя
   tileOk = false; tileErr = 0;
   if (i >= TILES.length) { mapStatus(navigator.onLine === false ? 'Нет интернета — карта не загрузилась' : 'Карта не загрузилась. Определите местоположение или впишите адрес в корзине', true); return; }
   mapStatus(i ? 'Пробуем другой сервер карты…' : 'Загружаем карту…');
+  if (TILES[i].gl) { useGL(i); return; }
   const t = TILES[i], layer = tileLayer = (t.tone ? toneLayer : L.tileLayer)(t.url, {...t.o, keepBuffer:2});
   layer.on('tileload', () => {
     if (layer !== tileLayer) return;
@@ -1183,6 +1288,26 @@ function useTiles(i){
   });
   layer.addTo(map);
   tileT = setTimeout(() => { if (layer === tileLayer && !tileOk) useTiles(i + 1); }, 8000);   // таймаут сервера
+}
+async function useGL(i){
+  const mark = tileLayer = {off(){}, addTo(){}}; let layer = null;   // метка попытки: пока грузится библиотека, могли закрыть экран или начать заново
+  const next = () => {
+    if (tileLayer !== mark && tileLayer !== layer) return;
+    clearTimeout(tileT);
+    if (layer) { try { map.removeLayer(layer); } catch {} }
+    tileLayer = null; useTiles(i + 1);
+  };
+  tileT = setTimeout(next, 14000);
+  try {
+    await loadGL();
+    if (tileLayer !== mark) return;
+    layer = tileLayer = L.maplibreGL({style:glStyle(), attributionControl:{customAttribution:TILES[i].attr}, fadeDuration:150, localIdeographFontFamily:false});
+    layer.addTo(map);
+    const gl = layer.getMaplibreMap();
+    gl.on('styleimagemissing', e => { const im = poiImage(e.id); if (im && !gl.hasImage(e.id)) gl.addImage(e.id, im, {pixelRatio:3}); });
+    gl.once('load', () => { if (layer === tileLayer) { tileOk = true; clearTimeout(tileT); mapStatus(''); } });
+    gl.on('error', e => { if (layer !== tileLayer) return; if (!tileOk) { if (e?.error?.status >= 400 || ++tileErr >= 3) setTimeout(next, 0); } });
+  } catch { next(); }   // нет WebGL или не скачалась библиотека
 }
 $('mpStR').onclick = () => { haptic(); useTiles(0); };
 
@@ -1202,7 +1327,7 @@ function initMap(c){
   map.setMinZoom(Math.min(12, Math.max(10, map.getBoundsZoom(city) || 10)));
   prog = true; map.setView([c.lat, c.lng], 16, {animate:false}); prog = false;
   // граница города: линия, всё за ней приглушено
-  L.polygon([[[-85,-180],[-85,180],[85,180],[85,-180]], ...rings], {renderer:L.svg({padding:1}), interactive:false, color:'#6E7B68', weight:2.5, fillColor:'#D3D7D3', fillOpacity:.72, attribution:'границы: geoBoundaries'}).addTo(map);
+  L.polygon([[[-85,-180],[-85,180],[85,180],[85,-180]], ...rings], {renderer:L.svg({padding:1}), interactive:false, color:'#6F69D9', weight:2.5, fillColor:'#E3E3EA', fillOpacity:.78, attribution:'границы: geoBoundaries'}).addTo(map);
   useTiles(0);
   requestAnimationFrame(fixSize);
   map.on('movestart', () => { $('mpPin').classList.add('up'); if (!prog) $('mpEta').hidden = true; });
